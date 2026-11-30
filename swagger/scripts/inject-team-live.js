@@ -46,6 +46,63 @@ spec.paths["/app/team-live"] = {
   },
 };
 
+spec.paths["/app/team-live/rota"] = {
+  get: {
+    tags: ["team-live"],
+    summary: "Team Rota (Day / Week / By Person)",
+    description:
+      "Team Rota. Query: date (YYYY-MM-DD), view (day, week, person; 400 invalid_view), scope (personal = my shifts, managed = my team, all = site; default managed for lineManager, all for site/owner; 400 invalid_rota_scope; LM cannot use all). departmentId only with managed/all. Day/week: items[]. Person: people[] scheduledHours vs contractedHours plus overContracted[].",
+    security: bearer,
+    parameters: [
+      orgHeader,
+      { name: "date", in: "query", schema: { type: "string", format: "date" } },
+      {
+        name: "view",
+        in: "query",
+        schema: { type: "string", enum: ["day", "week", "person"], default: "day" },
+      },
+      {
+        name: "scope",
+        in: "query",
+        schema: {
+          type: "string",
+          enum: ["personal", "managed", "all"],
+        },
+      },
+      { name: "departmentId", in: "query", schema: { type: "string" } },
+    ],
+    responses: { 200: ok, 403: { description: "Role not allowed" } },
+  },
+};
+
+spec.paths["/admin/organizations/{organizationId}/team-live/rota"] = {
+  get: {
+    tags: ["team-live"],
+    summary: "Team Rota (admin org scope)",
+    description: "Same payload as GET /app/team-live/rota.",
+    security: bearer,
+    parameters: [
+      orgPath,
+      { name: "date", in: "query", schema: { type: "string", format: "date" } },
+      {
+        name: "view",
+        in: "query",
+        schema: { type: "string", enum: ["day", "week", "person"], default: "day" },
+      },
+      {
+        name: "scope",
+        in: "query",
+        schema: {
+          type: "string",
+          enum: ["personal", "managed", "all"],
+        },
+      },
+      { name: "departmentId", in: "query", schema: { type: "string" } },
+    ],
+    responses: { 200: ok },
+  },
+};
+
 spec.paths["/app/team-live/activity"] = {
   get: {
     tags: ["team-live"],
@@ -91,7 +148,7 @@ spec.paths["/app/line-home"] = {
     tags: ["line-home"],
     summary: "Line Manager Team home",
     description:
-      "My Team Today, This Month and Recent Activity cards in one call. Role: lineManager. Name, photo, site and role come from login. Today and This Month are direct reports; family photos and restricted residents are the site. See All stays GET /app/team-live/activity. tempyAgency.bids is always null (no bids store).",
+      "My Team Today, This Month and Recent Activity cards in one call. Role: lineManager. Name, photo, site and role come from login. Today and This Month are direct reports; family photos and restricted residents are the site. activity.ownShifts is the My Own Shifts card {next, upcoming, hoursThisWeek, pendingLeave}; tap GET /app/shifts/my. See All stays GET /app/team-live/activity. tempyAgency.bids is always null (no bids store).",
     security: bearer,
     parameters: [orgHeader],
     responses: { 200: ok, 403: { description: "Role not allowed" } },

@@ -27,10 +27,12 @@ const {
 const {
   actorStanding,
   assertMayManageStaff,
+  assertMayApproveForStaff,
   assertBranchInOrganization,
   scopeBranchFilter,
   applyLineManagerStaffScope,
 } = require("./shiftAccess");
+const { withClaimHours } = require("./shiftClaimHours");
 
 const DEFAULT_EARLY_CLOCK_IN_MINUTES = 60;
 const DEFAULT_TZ = "Europe/London";
@@ -1028,6 +1030,21 @@ const listClaims = async ({
     if (standing.branchId) {
       match.branchId = standing.branchId;
     }
+    const inScope = await applyLineManagerStaffScope({
+      match,
+      standing,
+      actor,
+      organizationId,
+    });
+    if (!inScope) {
+      return {
+        data: [],
+        meta: {
+          ...generateMeta(page, limit, 0),
+          counts: emptyShiftClaimStatusCounts(),
+        },
+      };
+    }
   }
 
   const countMatch = { ...match };
@@ -1046,7 +1063,7 @@ const listClaims = async ({
   });
 
   return {
-    data,
+    data: await withClaimHours(data),
     meta: { ...meta, counts: shiftClaimStatusCountsFromFacet(result) },
   };
 };
@@ -1062,16 +1079,30 @@ const getClaim = async ({ actor, organizationId, claimId }) => {
   };
   const standing = await actorStanding(actor, organizationId);
   if (standing.branchId) match.branchId = standing.branchId;
+  const inScope = await applyLineManagerStaffScope({
+    match,
+    standing,
+    actor,
+    organizationId,
+  });
+  if (!inScope) throw new AppError("shift_claim_not_found", 404);
 
   const [claim] = await ShiftClaim.aggregate([
     { $match: match },
     ...claimDetailStages,
   ]);
   if (!claim) throw new AppError("shift_claim_not_found", 404);
-  return claim;
+  const [withHours] = await withClaimHours([claim]);
+  return withHours;
 };
 
-const approveClaim = async ({ actor, organizationId, claimId, decisionNote }) => {
+const approveClaim = async ({
+  actor,
+  organizationId,
+  claimId,
+  decisionNote,
+  managerStaffId = null,
+}) => {
   const claim = await ShiftClaim.findOne({
     _id: claimId,
     organizationId,
@@ -1152,7 +1183,13 @@ const approveClaim = async ({ actor, organizationId, claimId, decisionNote }) =>
   return { claim: claim.toObject(), shift: shiftDetails };
 };
 
-const rejectClaim = async ({ actor, organizationId, claimId, decisionNote }) => {
+const rejectClaim = async ({
+  actor,
+  organizationId,
+  claimId,
+  decisionNote,
+  managerStaffId = null,
+}) => {
   const claim = await ShiftClaim.findOne({
     _id: claimId,
     organizationId,

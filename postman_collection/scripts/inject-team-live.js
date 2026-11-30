@@ -68,7 +68,15 @@ for (const FILE of FILES) {
       }),
       req("team live rota", "GET", ["app", "team-live", "rota"], {
         header: orgHeader,
-        query: "date=2026-08-18&view=day",
+        query: "date=2026-08-18&view=day&scope=managed",
+      }),
+      req("team live rota my shifts", "GET", ["app", "team-live", "rota"], {
+        header: orgHeader,
+        query: "date=2026-08-18&view=week&scope=personal",
+      }),
+      req("team live rota by person", "GET", ["app", "team-live", "rota"], {
+        header: orgHeader,
+        query: "date=2026-10-20&view=person&scope=managed",
       }),
     ]);
     upsertFolder(appFolder, "Line Home", [
@@ -78,6 +86,18 @@ for (const FILE of FILES) {
       req("my team today", "GET", ["app", "line-home", "today"], {
         header: orgHeader,
         query: "tab=onShift&page=1&limit=20",
+      }),
+      req("my team today checked in", "GET", ["app", "line-home", "today"], {
+        header: orgHeader,
+        query: "tab=checkedIn&page=1&limit=20",
+      }),
+      req("my team today late", "GET", ["app", "line-home", "today"], {
+        header: orgHeader,
+        query: "tab=late&page=1&limit=20",
+      }),
+      req("my team today sick", "GET", ["app", "line-home", "today"], {
+        header: orgHeader,
+        query: "tab=sick&page=1&limit=20",
       }),
     ]);
   }
@@ -107,6 +127,12 @@ for (const FILE of FILES) {
         ["admin", "organizations", "{{organizationId}}", "team-live", "rota"],
         { query: "date=2026-08-18&view=day" }
       ),
+      req(
+        "team live rota by person (admin)",
+        "GET",
+        ["admin", "organizations", "{{organizationId}}", "team-live", "rota"],
+        { query: "date=2026-10-20&view=person" }
+      ),
     ]);
     upsertFolder(adminPanel, "Line Home", [
       req(
@@ -119,6 +145,18 @@ for (const FILE of FILES) {
         "GET",
         ["admin", "organizations", "{{organizationId}}", "line-home", "today"],
         { query: "tab=onShift&page=1&limit=20" }
+      ),
+      req(
+        "my team today late",
+        "GET",
+        ["admin", "organizations", "{{organizationId}}", "line-home", "today"],
+        { query: "tab=late&page=1&limit=20" }
+      ),
+      req(
+        "my team today sick",
+        "GET",
+        ["admin", "organizations", "{{organizationId}}", "line-home", "today"],
+        { query: "tab=sick&page=1&limit=20" }
       ),
     ]);
   }

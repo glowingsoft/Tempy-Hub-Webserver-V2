@@ -6,7 +6,12 @@ const {
   requireRoles,
   requirePermission,
 } = require("@middlewares/membershipMiddleware");
-const { ModuleSlug, MembershipRole } = require("@models/domainEnums");
+const {
+  ModuleSlug,
+  MembershipRole,
+  AuthAudience,
+} = require("@models/domainEnums");
+const { requireResidentAccess } = require("@middlewares/residentMiddleware");
 const evacuationController = require("../controllers/evacuationController");
 const adminEvacuationController = require("../../admin/controllers/evacuationController");
 const {
@@ -15,6 +20,17 @@ const {
 } = require("@adminServices/evacuation/evacuationAccess");
 
 const router = express.Router();
+
+const residentsOnly = (req, res, next) =>
+  req.audience === AuthAudience.RESIDENT ? next() : next("route");
+
+router.post(
+  "/me/check",
+  auth,
+  residentsOnly,
+  requireResidentAccess,
+  evacuationController.markResident,
+);
 
 router.use(
   auth,
@@ -32,10 +48,6 @@ const SITE_MANAGERS = [
   MembershipRole.SITE_MANAGER,
 ];
 
-// Line managers: view the Fire Drills screen and log a drill, own site only (scoped in the service).
-const SITE_TEAM = [...SITE_MANAGERS, MembershipRole.LINE_MANAGER];
-
-// A site manager raises for their own site, so the app does not have to send it.
 const ownSite = (req, res, next) => {
   const own = req.membership?.role === MembershipRole.SITE_MANAGER && req.membership.branchId;
   if (own && !req.body?.branchId) req.body = { ...req.body, branchId: String(own) };

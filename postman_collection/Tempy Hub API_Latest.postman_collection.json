@@ -1683,6 +1683,142 @@
                 }
               },
               "response": []
+            },
+            {
+              "name": "preview resident account invitation",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/auth/visitor-account-invitations/{{residentAccountInviteToken}}",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "visitor-account-invitations",
+                    "{{residentAccountInviteToken}}"
+                  ]
+                },
+                "description": "Same endpoint as visitor account invitations. For a resident, personType is resident and residentId is included."
+              },
+              "response": []
+            },
+            {
+              "name": "accept resident account invitation",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"{{password}}\",\n  \"timezone\": \"Europe/London\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/auth/visitor-account-invitations/{{residentAccountInviteToken}}/accept",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "visitor-account-invitations",
+                    "{{residentAccountInviteToken}}",
+                    "accept"
+                  ]
+                },
+                "description": "Creates the account, or keeps the password when the email already has a non-staff user, and links Resident.userId. Returns userId, email, residentId and personType."
+              },
+              "response": []
+            },
+            {
+              "name": "Login Resident",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Resident login\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    var jsonData = pm.response.json();",
+                      "    if (jsonData.data && jsonData.data.token) {",
+                      "        pm.collectionVariables.set(\"token\", jsonData.data.token);",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{residentAccountEmail}}\",\n  \"password\": \"{{password}}\",\n  \"deviceType\": \"android\",\n  \"deviceId\": \"1234\",\n  \"timezone\": \"Europe/London\",\n  \"audience\": \"resident\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/auth/login",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "audience=resident is required; without it the account gets a family token. Works only while the resident is admitted and linked. access.resident holds residentId, name, photoUrl, roomNumber, organization and branch."
+              },
+              "response": []
             }
           ]
         },
@@ -3077,7 +3213,7 @@
                     }
                   ]
                 },
-                "description": "One call for the active evacuation and the whole Evacuation screen. Send x-org-id. Query: branchId (owner and super admin), type; and for the Not Yet Accounted For list only: status (missing, unknown or safe; 400 invalid_evac_check_status; default missing and unknown), personKind (staff, resident, visitor or contractor; 400 invalid_evac_person_kind), page, limit. Every signed-in member gets the active evacuation (_id, type, status, startedAt, branch, kiosk, kiosks, evacCheck, check), or {} when none is active. Site manager, owner and super admin also get, on the same response: rollcallStats {total, safe, missing, unknown, byKind {staff, resident, visitor}}, familyAlert {offsiteAlertsEnabled, familiesToNotify, status, alertedAt, familiesNotified, updates, allClearAt} and unaccounted [rows: _id, personKind, personId, status, markedAt, locationLabel, lastSeenLabel, lastSeenAt, name, email, employeeCode, roomNumber, jobTitle, signedInAt, visitPurpose], with meta for the unaccounted paging. A site manager sees their own site; another site is 403 outside_managed_branch. Staff and line managers get no roll call fields. Contractors are counted under visitor. The separate GET /app/evacuations/:id/rollcall call was removed. For the Evacuation screen it also returns banner {title, highlight, status, typeLabel, sourceLabel, declaredAt, elapsedMinutes, subtitle, elapsedLabel} for everyone; for managers also rollcallCard {safe, total, label (28 / 41 Safe), rows [{key, label, safe, total, percent}]}, familiesCard {status {key, label Not Sent}, canAlert, familiesToNotify}, notAccountedFor {title, count of missing and unknown} and, on each unaccounted row, title (with + N Guests from a family visit), subtitle (Staff - Nights - Last Seen Room 8; Resident - Room 12 - assistance; Visitor or Family Visit Pass - Signed In 09:20), guests and tag {key, label}."
+                "description": "One call for the active evacuation and the whole Evacuation screen. Send x-org-id. Query: branchId (owner and super admin), type; and for the Not Yet Accounted For list only: status (missing, unknown or safe; 400 invalid_evac_check_status; default missing and unknown), personKind (staff, resident, visitor or contractor; 400 invalid_evac_person_kind), page, limit. Every signed-in member gets the active evacuation (_id, type, status, startedAt, branch, kiosk, kiosks, evacCheck, check), or {} when none is active. Site manager, owner and super admin also get, on the same response: rollcallStats {total, safe, missing, unknown, byKind {staff, resident, visitor}}, familyAlert {offsiteAlertsEnabled, familiesToNotify, status, alertedAt, familiesNotified, updates, allClearAt} and unaccounted [rows: _id, personKind, personId, status, markedAt, locationLabel, lastSeenLabel, lastSeenAt, name, email, employeeCode, roomNumber, jobTitle, signedInAt, visitPurpose], with meta for the unaccounted paging. A site manager sees their own site; another site is 403 outside_managed_branch. Staff and line managers get no roll call fields. Contractors are counted under visitor. The separate GET /app/evacuations/:id/rollcall call was removed. For the Evacuation screen it also returns banner {title, highlight, status, typeLabel, sourceLabel, declaredAt, elapsedMinutes, subtitle, elapsedLabel} for everyone; for managers also rollcallCard {safe, total, label (28 / 41 Safe), rows [{key, label, safe, total, percent}]}, familiesCard {status {key, label Not Sent}, canAlert, isUpdateSent (true once Send Update has been used), isAllClearSent (true once Post All Clear has been used), familiesToNotify}, notAccountedFor {title, count of missing and unknown} and, on each unaccounted row, title (with + N Guests from a family visit), subtitle (Staff - Nights - Last Seen Room 8; Resident - Room 12 - assistance; Visitor or Family Visit Pass - Signed In 09:20), guests and tag {key, label}."
               },
               "response": [
                 {
@@ -4681,6 +4817,98 @@
                 "description": "Full PEEP tab details for a resident: floor plan and pinned location, mobility, assistance, equipment, responsible staff, review date, consent status, MCA notes and evacuation strategy. Requires peepFloorPlan.view and the PEEP module."
               },
               "response": []
+            },
+            {
+              "name": "send resident account invitation",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "",
+                      "const jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.acceptUrl) {",
+                      "    pm.collectionVariables.set(\"residentAccountInviteToken\", jsonData.data.acceptUrl.split(\"/\").pop());",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{residentAccountEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/app/residents/{{residentId}}/account-invitation",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "residents",
+                    "{{residentId}}",
+                    "account-invitation"
+                  ]
+                },
+                "description": "Resident screen, profile tab. Sends the invite, or resends it when one is pending (new link, old link stops working). email is optional when a pending invite or the resident record already has one. Returns account { status, email, invitedAt, expiresAt } and acceptUrl. 409: resident_not_admitted, resident_account_already_linked, email_used_by_staff, email_used_by_family_member, email_used_by_another_resident, invitation_already_pending."
+              },
+              "response": []
+            },
+            {
+              "name": "remove resident account access",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/app/residents/{{residentId}}/account",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "residents",
+                    "{{residentId}}",
+                    "account"
+                  ]
+                },
+                "description": "Revokes a pending invite and unlinks the resident login. 404 resident_account_not_found when there is neither."
+              },
+              "response": []
             }
           ]
         },
@@ -5033,7 +5261,7 @@
           "name": "Documents",
           "item": [
             {
-              "name": "list folders (documents screen)",
+              "name": "list documents (documents screen)",
               "event": [
                 {
                   "listen": "test",
@@ -5054,28 +5282,37 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url}}/app/documents/folders?branchId={{branchId}}",
+                  "raw": "{{url}}/app/documents/library?page=1&limit=10",
                   "host": [
                     "{{url}}"
                   ],
                   "path": [
                     "app",
                     "documents",
-                    "folders"
+                    "library"
                   ],
                   "query": [
                     {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
                       "key": "branchId",
-                      "value": "{{branchId}}"
+                      "value": "{{branchId}}",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "Documents screen. Per folder: _id, title, files, waitingSignature. branchId: owner and super admin only."
+                "description": "Site manager of the site, owner or super admin; send x-org-id; the documents module must be on. Needs documents view. Query: page, limit, branchId (owner and super admin only). Returns summary {total, waitingSignature} and documents [{_id, title, fileName, type, sizeBytes, createdAt, status {key signed, waiting or draft, label}, audiences (a list of staff, visitor, contractor), url}], newest first, with meta. draft: no staff of the site has been asked to sign. waiting: someone asked has not signed the current version. signed: all have. url opens the file for Preview and expires after 1 hour; reload the list for a fresh one."
               },
               "response": []
             },
             {
-              "name": "new folder",
+              "name": "upload documents",
               "event": [
                 {
                   "listen": "test",
@@ -5093,59 +5330,6 @@
                   {
                     "key": "x-org-id",
                     "value": "{{organizationId}}"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{url}}/app/documents/folders",
-                  "host": [
-                    "{{url}}"
-                  ],
-                  "path": [
-                    "app",
-                    "documents",
-                    "folders"
-                  ]
-                },
-                "description": "New Folder button. Returns {_id, title, files: 0, waitingSignature: 0}.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"title\": \"Policies\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "response": []
-            },
-            {
-              "name": "bulk upload",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "x-org-id",
-                    "value": "{{organizationId}}"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
                   }
                 ],
                 "url": {
@@ -5159,16 +5343,153 @@
                     "bulk-upload"
                   ]
                 },
-                "description": "Bulk Upload button. Upload the files first with POST /upload/s3 and use the returned keys. 1 to 20 files. Returns {created, failed}.",
+                "description": "Site manager of the site, owner or super admin; send x-org-id; the documents module must be on. Needs documents manage. Send multipart/form-data with the field files (1 to 20 PDF, Word or image files, 20 MB each, 50 MB together); no folder is needed. Optional: branchId (owner and super admin), audiences. A new document is a Draft until staff are asked to sign. The JSON body with files [{title, file {key, originalName, mimeType, sizeBytes}}] still works. Returns {created [{_id, title}], failed}. 400 invalid_document_upload, document_too_large, documents_upload_too_large.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "files",
+                      "type": "file",
+                      "src": []
+                    },
+                    {
+                      "key": "branchId",
+                      "value": "{{branchId}}",
+                      "type": "text",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "assign to staff screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/app/documents/{{documentId}}/signature-request",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "documents",
+                    "{{documentId}}",
+                    "signature-request"
+                  ],
+                  "query": [
+                    {
+                      "key": "branchId",
+                      "value": "{{branchId}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Site manager of the site, owner or super admin; send x-org-id; the documents module must be on. Needs documents manage. Query: branchId (owner and super admin, needed for an organisation-wide document). Returns document {_id, title, fileName, type, sizeBytes, createdAt}, signBy (the last date sent for this site, else null), departments [{_id, name}] and staff [{_id, name, photoUrl, jobTitle, department, departmentIds, assigned}], all active staff of the site. Filter the chips in the app with departmentIds. 400 visitor_document_not_assignable for a visitor or contractor document that needs no signature; 400 document_version_missing."
+              },
+              "response": []
+            },
+            {
+              "name": "send for signature",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/app/documents/{{documentId}}/signature-request",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "documents",
+                    "{{documentId}}",
+                    "signature-request"
+                  ]
+                },
+                "description": "Site manager of the site, owner or super admin; send x-org-id; the documents module must be on. Needs documents manage. Body: staffIds (one or more _id values from the GET), signBy (YYYY-MM-DD, today or later), branchId (owner and super admin, for an organisation-wide document). Adds to the staff already asked and updates their date; nobody is removed. Only the named staff of this site then have to sign. Returns {documentId, assigned, signBy}. 400 invalid_signature_staff, invalid_sign_by_date, visitor_document_not_assignable. No notification is sent.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"categoryId\": \"{{documentCategoryId}}\",\n  \"requiresSignature\": true,\n  \"branchId\": \"{{branchId}}\",\n  \"files\": [\n    {\n      \"file\": {\n        \"key\": \"documents/Visiting-Policy-Oct-2026.pdf\",\n        \"originalName\": \"Visiting-Policy-Oct-2026.pdf\",\n        \"mimeType\": \"application/pdf\",\n        \"sizeBytes\": 120000\n      }\n    },\n    {\n      \"title\": \"Fire Plan\",\n      \"file\": {\n        \"key\": \"documents/fire-plan.pdf\",\n        \"originalName\": \"fire-plan.pdf\",\n        \"mimeType\": \"application/pdf\",\n        \"sizeBytes\": 98000\n      }\n    }\n  ]\n}",
+                  "raw": "{\n  \"staffIds\": [\n    \"{{staffId}}\"\n  ],\n  \"signBy\": \"2026-12-15\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
                     }
                   }
                 }
+              },
+              "response": []
+            },
+            {
+              "name": "delete document",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/app/documents/{{documentId}}",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "documents",
+                    "{{documentId}}"
+                  ]
+                },
+                "description": "Site manager of the site, owner or super admin; send x-org-id; the documents module must be on. Needs documents manage. Removes the document with its versions and signatures; this cannot be undone. A site manager can also delete an organisation-wide document, as on the admin side. Returns {_id}. 404 document_not_found, 403 outside_managed_branch."
               },
               "response": []
             },
@@ -6926,7 +7247,7 @@
                         "value": "{{kioskToken}}"
                       }
                     ],
-                    "description": "6 check-in invitation",
+                    "description": "6 check-in invitation Optional residentId records which resident is being visited, so the visit shows on that resident's Visitors screen; the resident must be admitted at this branch (404 resident_not_found). On an invitation it carries through to check-in.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"method\": \"invitation\",\n  \"inviteCode\": \"{{visitorInviteCode}}\",\n  \"image\": \"{{imageUrl}}\"\n}",
@@ -6978,7 +7299,7 @@
                         "value": "{{kioskToken}}"
                       }
                     ],
-                    "description": "7 check-in walk-in first visit",
+                    "description": "7 check-in walk-in first visit Optional residentId records which resident is being visited, so the visit shows on that resident's Visitors screen; the resident must be admitted at this branch (404 resident_not_found). On an invitation it carries through to check-in.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"method\": \"walkIn\",\n  \"type\": \"visitor\",\n  \"name\": \"John Doe\",\n  \"phone\": \"+447700900001\",\n  \"purposeOfVisit\": \"Family visit\",\n  \"hostName\": \"Reception\",\n  \"categoryId\": \"{{personCategoryId}}\",\n  \"image\": \"{{imageUrl}}\",\n  \"signatures\": [\n    {\n      \"documentId\": \"{{documentId}}\",\n      \"signatureUrl\": \"https://placehold.co/400x150.png?text=Signature\"\n    }\n  ]\n}",
@@ -7030,7 +7351,7 @@
                         "value": "{{kioskToken}}"
                       }
                     ],
-                    "description": "8 check-in walk-in recurring",
+                    "description": "8 check-in walk-in recurring Optional residentId records which resident is being visited, so the visit shows on that resident's Visitors screen; the resident must be admitted at this branch (404 resident_not_found). On an invitation it carries through to check-in.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"method\": \"walkIn\",\n  \"externalPersonId\": \"{{externalPersonId}}\",\n  \"purposeOfVisit\": \"Family visit\",\n  \"image\": \"{{imageUrl}}\"\n}",
@@ -7082,7 +7403,7 @@
                         "value": "{{kioskToken}}"
                       }
                     ],
-                    "description": "9 check-in contractor",
+                    "description": "9 check-in contractor Optional residentId records which resident is being visited, so the visit shows on that resident's Visitors screen; the resident must be admitted at this branch (404 resident_not_found). On an invitation it carries through to check-in.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"method\": \"walkIn\",\n  \"type\": \"contractor\",\n  \"name\": \"Site Contractor\",\n  \"purposeOfVisit\": \"Maintenance\",\n  \"signatures\": [],\n  \"image\": \"{{imageUrl}}\"\n}",
@@ -7848,7 +8169,7 @@
                     }
                   ]
                 },
-                "description": "Site home (Site tab). branchId: owner and super admin only. Besides branch, onSite, evacuation, walkInsAwaiting, kiosks, kioskMeta, plannedVisits, myStatus and recentActivity it returns cards {residentsOut, didNotSignOut, restricted}, family {photos, joins, visits, reports, gazette {number, closesInDays, residentsWithNoContent} | null} (null when the family module is off) and agency (null for now)."
+                "description": "Site home (Site tab). branchId: owner and super admin only. Besides branch, onSite, evacuation, walkInsAwaiting, kiosks, kioskMeta, plannedVisits, myStatus and recentActivity it returns cards {residentsOut, didNotSignOut, restricted}, family {photos, joins, visits, reports, gazette {number, closesInDays, residentsWithNoContent} | null} (null when the family module is off) and agency (null for now). myStatus {label, presenceStatus (null, onSite, onBreak, checkedOut), canCheckIn, canCheckOut, canStartBreak, canEndBreak}: show a button when its flag is true. All are false without a staff profile or with the attendance module off; canCheckIn is also false when phone check-in is off for the site or the person is on leave."
               },
               "response": [
                 {
@@ -11639,7 +11960,7 @@
                         }
                       ]
                     },
-                    "description": "Messages screen: one row per message the home sent you, newest first. Each has messageId, subject (the first line when sent without one), preview, homeName, senderName, senderRole (job title, otherwise role), sentAt and isRead. meta has unread, receivesMessages (false when you are nobody's next of kin: messages go to the next of kin only) and canReply (always false). Family token."
+                    "description": "Messages screen: one row per message the home sent you, newest first. Each has messageId, subject (the first line when sent without one), preview, homeName, senderName, senderRole (job title, otherwise role), sentAt and isRead. meta has unread, receivesMessages (false when you are not a next of kin and nothing was sent to your family). The next of kin gets what the home sends them; every member gets messages sent to the whole family and canReply (always false). Family token."
                   },
                   "response": []
                 },
@@ -15935,6 +16256,104 @@
                   "response": []
                 }
               ]
+            },
+            {
+              "name": "Private Message",
+              "item": [
+                {
+                  "name": "private message screen",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Screen fetched\", function () {",
+                          "    pm.response.to.have.status(200);",
+                          "    pm.expect(pm.response.json().data).to.include.keys(\"familyName\", \"memberCount\", \"nextOfKinName\", \"canSend\");",
+                          "});"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "x-org-id",
+                        "value": "{{organizationId}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{url}}/app/family-manage/message?residentId={{residentId}}",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "app",
+                        "family-manage",
+                        "message"
+                      ],
+                      "query": [
+                        {
+                          "key": "residentId",
+                          "value": "{{residentId}}"
+                        }
+                      ]
+                    },
+                    "description": "Private Message screen in one call: resident, familyName, memberCount (active members), nextOfKinName, members, delivery (in app is always on; email optional), limits and canSend (false when nobody is linked). Site and line managers only reach their own site. Needs family view."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "send private message",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Sent\", function () {",
+                          "    pm.response.to.have.status(201);",
+                          "    pm.expect(pm.response.json().data).to.have.property(\"recipients\");",
+                          "});"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "x-org-id",
+                        "value": "{{organizationId}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{url}}/app/family-manage/message",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "app",
+                        "family-manage",
+                        "message"
+                      ]
+                    },
+                    "description": "Send Message to every active member of the resident's family. subject optional (up to 120), message required (up to 2000), alsoEmail optional. Always delivered in the app. Returns broadcastId, sentAt, subject, familyName, recipients and emailed. 400 message_no_recipients when nobody is linked. Needs family manage.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"residentId\": \"{{residentId}}\",\n  \"subject\": \"Hair Appointment Moved\",\n  \"message\": \"The hairdresser is now visiting on Thursday at 10:00.\",\n  \"alsoEmail\": false\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": []
+                }
+              ]
             }
           ]
         },
@@ -16109,6 +16528,527 @@
                   ]
                 },
                 "description": "Site manager of the site, owner or super admin; send x-org-id; owner and super admin also send branchId. Query: tab (full, the default, or whosIn; 400 invalid_rota_tab), date (YYYY-MM-DD, any day of the week to show; this week when left out), page and limit (whosIn people). full needs the rota module and whosIn the sign-in and attendance module (403 module_not_enabled). Both return tab, header {greeting, name, photoUrl, unreadNotifications}, branch and week {from, to, label Week of 20 Oct}. full: summary {title This Week, shifts, hours, open, label 160 Shifts - 1,312.5 h, status {published, All Published}} and days (Monday to Sunday) [{date, label Mon 20, filled, total, open, shiftsLabel 24 / 24 Shifts, status {covered Covered, open Fill 1 Open, or none No Shifts}}]. Cancelled shifts are left out. No cost is returned: pay rates are not stored. Shifts have no draft state, so a week with shifts reads All Published. whosIn: inNow {title, total, departments [{departmentId, name, count, percent of the largest}]}, people [{staffId, name, photoUrl, jobTitle, department, clockInAt, onBreak, since, subtitle Senior Care - Since 07:02, or Since 19:58 Yesterday}] and meta. Counts staff clocked in within the last 24 hours who have not clocked out, by their first department."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Resident App",
+          "item": [
+            {
+              "name": "my family screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/family",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "family"
+                  ]
+                },
+                "description": "Resident app Family tab in one call. Run Login Resident first. Returns resident { name, photoUrl, homeName }, family { count, members } with active members and the next of kin first, gazette { gazetteId, issueNumber, messageCount } for the latest printed gazette or null, and photos { newCount }: photos from family uploads approved since the resident last opened My Photos. Family and gazette are empty when Family Engagement is off; newCount counts only photos shared while consent was on. 403 wrong_token_audience for a non-resident token, resident_profile_not_found when the resident is discharged or unlinked."
+              },
+              "response": []
+            },
+            {
+              "name": "my photos screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.photos && jsonData.data.photos.length) {",
+                      "    pm.collectionVariables.set(\"residentPhotoId\", jsonData.data.photos[0].mediaId);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/photos?tab=all&page=1&limit=20",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "photos"
+                  ],
+                  "query": [
+                    {
+                      "key": "tab",
+                      "value": "all"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Resident app My Photos screen in one call. Run Login Resident first. Query: tab (all, family or home; default all), page, limit. Returns subtitle, photoSharing, tab, tabs (home is labelled with the branch name) and photos { mediaId, url, width, height, source, title, fromName, sharedAt, isLatest }, newest first, with pagination in meta. family is approved family uploads; home is published wall posts that tag the resident. Loading page 1 marks the photos as seen, which resets newCount on the family screen. photoSharing says whether sharing is on; when it is off, photos shared before it was turned off are still listed. photos is empty if the resident never shared or Family Engagement is off. 400 invalid_gallery_tab."
+              },
+              "response": []
+            },
+            {
+              "name": "photo screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.nextMediaId) {",
+                      "    pm.collectionVariables.set(\"residentPhotoId\", jsonData.data.nextMediaId);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/photos/{{residentPhotoId}}",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "photos",
+                    "{{residentPhotoId}}"
+                  ]
+                },
+                "description": "Resident app single photo screen. Run my photos screen first; it saves residentPhotoId. Query: tab (all, family or home; default all), the same tab the photo was opened from. Returns tab, photo { mediaId, url, width, height, source, title, fromName, sharedAt }, position, total, previousMediaId (newer photo) and nextMediaId (older photo), each null at the ends. Sending again moves to the next photo. 404 resident_media_not_found when the photo is not shared with this resident or is not in the tab; 400 invalid_gallery_tab."
+              },
+              "response": []
+            },
+            {
+              "name": "my gazette screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/gazette",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "gazette"
+                  ]
+                },
+                "description": "Resident app My Gazette screen: the latest printed gazette, with the same response as the family app's get gazette (GET /app/family/gazettes/:gazetteId): gazetteId, title, issueNumber, periodStart, periodEnd, periodLabel, residentName, homeName, pageCount, printedAt, givenAt, cover, messages and life. Optional page and limit slice messages and add meta, as there. 404 gazette_not_found when nothing is printed or Family Engagement is off."
+              },
+              "response": []
+            },
+            {
+              "name": "visitors screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/visitors",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "visitors"
+                  ]
+                },
+                "description": "Resident app Visitors tab in one call. Query: page, limit for recent visitors. Returns resident { name, photoUrl, homeName }, hereNow { count, visitors } (signed in and not signed out, earliest arrival first) and recentVisitors (signed out, one row per person, latest first), with meta paging recentVisitors. Each visitor uses the Site Manager people row fields (_id (the visit), personKind, personId, branchId, name, photoUrl, category, method, visitPurpose, hostName, signedInAt) plus role (family relationship, else visitor category, else visitor type), isFamily and subtitle; recentVisitors adds signedOutAt. Lists visits recorded against this resident, visits checked in from an invitation for this resident, and visits by the resident's active family members at the home unless recorded against another resident. Nurses, contractors and other non-family visitors appear when residentId is sent on kiosk walk-in check-in, admin check-in or admin visitor invitation."
+              },
+              "response": []
+            },
+            {
+              "name": "past gazettes screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.length) {",
+                      "    pm.collectionVariables.set(\"residentGazetteId\", jsonData.data[0].gazetteId);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/gazettes",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "gazettes"
+                  ]
+                },
+                "description": "Resident app past gazettes list, with the same response as the family app's list (GET /app/family/gazettes): gazetteId, issueNumber, periodStart, periodEnd, periodLabel, title, residentName, residentPhotoUrl, coverUrl, messageCount, pageCount, printedAt, givenAt and latest, printed gazettes newest first, with meta. Query: page, limit. Empty when Family Engagement is off. Saves residentGazetteId."
+              },
+              "response": []
+            },
+            {
+              "name": "gazette detail screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/gazettes/{{residentGazetteId}}",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "gazettes",
+                    "{{residentGazetteId}}"
+                  ]
+                },
+                "description": "Resident app gazette detail, with the same response as the family app's get gazette. Run past gazettes screen first. Optional page and limit slice messages and add meta. 404 gazette_not_found when it is not this resident's printed gazette or Family Engagement is off."
+              },
+              "response": []
+            },
+            {
+              "name": "evacuation I am OK",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"safe\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/app/evacuations/me/check",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "evacuations",
+                    "me",
+                    "check"
+                  ]
+                },
+                "description": "Resident app fire drill button. Same URL as the staff self check; run Login Resident first. Records residentResponse ok on the resident's own roll call entry. status stays as staff set it, so the resident stays unaccounted until staff confirm. 404 no_active_evacuation, 403 module_not_enabled, 400 invalid_evac_check_status."
+              },
+              "response": []
+            },
+            {
+              "name": "evacuation I need help",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"needHelp\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/app/evacuations/me/check",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "evacuations",
+                    "me",
+                    "check"
+                  ]
+                },
+                "description": "Resident app fire drill button. Records residentResponse needHelp, leaves status unchanged and alerts all active staff at the home plus owners. The same answer repeated within a minute is ignored."
+              },
+              "response": []
+            },
+            {
+              "name": "home screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/home",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "home"
+                  ]
+                },
+                "description": "Resident app Home tab in one call. Run Login Resident first. Returns resident { name, photoUrl, homeName }, status { isOut, label, destination, since, expectedReturnAt }, photos { newCount }, gazette { gazetteId, issueNumber, messageCount, printedAt, subtitle, isNew } for the latest printed gazette or null (isNew turns false once the resident opens it), newsletter { newsletterId, title, month, issueNumber, sentAt, subtitle, isNew } for the home's latest in-app newsletter or null, and evacuation { evacuationEventId, type (mock or real), title, startedAt, assemblyPoint, checkStatus, residentResponse, residentRespondedAt } while a drill or fire is active at the home, otherwise null. Answer it with POST /app/evacuations/me/check. Photos and newsletter are empty when Family Engagement is off; evacuation is null when that module is off."
+              },
+              "response": []
+            },
+            {
+              "name": "newsletter screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/newsletter",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "newsletter"
+                  ]
+                },
+                "description": "Resident app newsletter screen: the home's latest in-app newsletter, with the same response as the family app's get newsletter (GET /app/family/newsletters/:newsletterId): newsletterId, homeName, title, month, periodLabel, issueNumber, sentAt, editedAt, welcome, highlights, comingUp, notices, newResidents, gallery and footer; sections switched off are empty. Optional page and limit slice highlights and add meta. Opening it marks the newsletter as read, so isNew on the home screen turns false. 404 newsletter_not_found when none has been sent or Family Engagement is off."
+              },
+              "response": []
+            },
+            {
+              "name": "community wall screen",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/wall?page=1&limit=10",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "wall"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Resident app Community Wall, with the same response as the family app's wall (GET /app/family/wall): published posts { postId, branchId, homeName, authorName, authorPhotoUrl, title, message, photos [{ mediaId, url }], taggedResidents, audience, isPinned, isPinnedByMe, reactionCount, reactedByMe, createdAt }, pinned first then newest, with meta. Query: page, limit. Shows the home's posts, posts for everyone and posts that tag this resident; only this resident is named in taggedResidents. Empty when Family Engagement is off."
+              },
+              "response": []
+            },
+            {
+              "name": "get my settings",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/resident/settings",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "settings"
+                  ]
+                },
+                "description": "Settings on the resident app's My Profile screen: { largeText, soundAlerts, sharePhotos }. The rest of the screen comes from the common profile APIs."
+              },
+              "response": []
+            },
+            {
+              "name": "update my settings",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"largeText\": false,\n  \"soundAlerts\": true,\n  \"sharePhotos\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/app/resident/settings",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "resident",
+                    "settings"
+                  ]
+                },
+                "description": "Saves one or more settings; settings left out keep their value. Each must be true or false. sharePhotos is the resident's photography consent, recorded with the time and the resident as recorder; turning it off stops new photos being shared, and photos shared before then stay visible. Returns { largeText, soundAlerts, sharePhotos }. 400 invalid_resident_setting or nothing_to_update."
               },
               "response": []
             }
@@ -22423,7 +23363,8 @@
                     "visit-sessions",
                     "check-in"
                   ]
-                }
+                },
+                "description": "Optional residentId records which resident is being visited, so the visit shows on that resident's Visitors screen; the resident must be admitted at this branch (404 resident_not_found). On an invitation it carries through to check-in."
               },
               "response": []
             },
@@ -23625,7 +24566,8 @@
                     "{{organizationId}}",
                     "visitor-invitations"
                   ]
-                }
+                },
+                "description": "Optional residentId records which resident is being visited, so the visit shows on that resident's Visitors screen; the resident must be admitted at this branch (404 resident_not_found). On an invitation it carries through to check-in."
               },
               "response": [
                 {
@@ -24377,7 +25319,10 @@
                     "exec": [
                       "pm.test(\"Saved\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
                       "const json = pm.response.json();",
-                      "if (json.data && json.data._id) pm.collectionVariables.set(\"residentId\", json.data._id);"
+                      "if (json.data && json.data._id) pm.collectionVariables.set(\"residentId\", json.data._id);",
+                      "if (json.data && json.data.acceptUrl) {",
+                      "    pm.collectionVariables.set(\"residentAccountInviteToken\", json.data.acceptUrl.split(\"/\").pop());",
+                      "}"
                     ]
                   }
                 }
@@ -24392,7 +25337,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"James Taylor\",\n  \"roomNumber\": \"106\",\n  \"branchId\": \"{{branchId}}\",\n  \"email\": \"james.taylor@example.com\",\n  \"phone\": \"+447700900001\",\n  \"careLevel\": \"low\",\n  \"admissionStatus\": \"admitted\",\n  \"photographyConsent\": true,\n  \"visitorPasscode\": \"PASS-1098\"\n}",
+                  "raw": "{\n  \"name\": \"James Taylor\",\n  \"roomNumber\": \"106\",\n  \"branchId\": \"{{branchId}}\",\n  \"email\": \"{{residentAccountEmail}}\",\n  \"phone\": \"+447700900001\",\n  \"careLevel\": \"low\",\n  \"admissionStatus\": \"admitted\",\n  \"photographyConsent\": true,\n  \"visitorPasscode\": \"1098\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -24409,7 +25354,7 @@
                     "residents"
                   ]
                 },
-                "description": " photographyConsent (true or false) records whether photos of the resident may be shared with families; it is what allows photos in family uploads and wall-post tags. Leave it out and it is off."
+                "description": "Creates the resident and always sends the account invitation. email is required and admissionStatus must be admitted. Nothing is created when the invite cannot be sent: 400 for a missing or invalid email, 409 resident_not_admitted, email_used_by_staff, email_used_by_another_resident or invitation_already_pending. The response is the resident plus account { status, email, invitedAt, expiresAt } and acceptUrl. photographyConsent (true or false) records whether photos of the resident may be shared with families; it is what allows photos in family uploads and wall-post tags. Leave it out and it is off. visitorPasscode is optional, 4 to 32 digits."
               },
               "response": [
                 {
@@ -33097,7 +34042,7 @@
                     "value": "Bearer {{token}}"
                   }
                 ],
-                "description": "1 create visitor invitation",
+                "description": "1 create visitor invitation Optional residentId records which resident is being visited, so the visit shows on that resident's Visitors screen; the resident must be admitted at this branch (404 resident_not_found). On an invitation it carries through to check-in.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"branchId\": \"{{branchId}}\",\n  \"visitorName\": \"John Doe\",\n  \"visitorEmail\": \"visitor.postman@example.com\",\n  \"arrivalAt\": \"2026-10-01T09:00:00.000Z\",\n  \"visitingUntil\": \"2026-10-01T18:00:00.000Z\",\n  \"hostName\": \"Reception\"\n}",
@@ -37777,6 +38722,26 @@
     {
       "key": "shareToken",
       "value": ""
+    },
+    {
+      "key": "residentAccountEmail",
+      "value": "resident.postman@example.com",
+      "type": "string"
+    },
+    {
+      "key": "residentAccountInviteToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "residentPhotoId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "residentGazetteId",
+      "value": "",
+      "type": "string"
     }
   ]
 }

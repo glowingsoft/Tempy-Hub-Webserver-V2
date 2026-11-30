@@ -1,4 +1,8 @@
 const { Branch } = require("@models/Branch");
+const {
+  hasSharedPhotos,
+  sharedPhotoMatch,
+} = require("@utils/photoSharing");
 const { Resident } = require("@models/Resident");
 const { FamilyMedia } = require("@models/FamilyMedia");
 const { FamilyUpload } = require("@models/FamilyUpload");
@@ -135,13 +139,12 @@ const nextGazette = async ({ link, now = new Date() }) => {
   };
 };
 
-/**
- * The picture on each gazette's card: the same cover photo the gazette itself shows (the newest
- * message with a photo), and re-checked on every read like the rest of it. A gazette with no such
- * photo, or a resident whose photo sharing is off, gets none.
- */
 const coverUrlsOf = async ({ residentId, rows }) => {
-  const shared = rows.filter((row) => row.photoConsent === true);
+  const sharingOf = (row) => ({
+    photographyConsent: row.photoConsent,
+    photoSharingStoppedAt: row.photoSharingStoppedAt,
+  });
+  const shared = rows.filter((row) => hasSharedPhotos(sharingOf(row)));
   const uploadIds = shared.flatMap((row) => row.uploadIds ?? []);
   if (!uploadIds.length) return new Map();
 
@@ -152,6 +155,7 @@ const coverUrlsOf = async ({ residentId, rows }) => {
         residentId: toObjectId(residentId),
         status: FamilyUploadStatus.APPROVED,
         includeInGazette: true,
+        ...sharedPhotoMatch(sharingOf(shared[0]), "decidedAt"),
       },
     },
     { $sort: { createdAt: 1, _id: 1 } },
@@ -225,8 +229,8 @@ const listGazettes = async ({ link, page, limit, skip }) => {
           periodEnd: "$issue.periodEnd",
           residentName: { $ifNull: ["$resident.name", ""] },
           residentPhotoUrl: { $ifNull: ["$resident.photoUrl", ""] },
-          // both only used to choose the cover, and not sent to the app
           photoConsent: "$resident.photographyConsent",
+          photoSharingStoppedAt: "$resident.photoSharingStoppedAt",
           uploadIds: 1,
           messageCount: { $size: "$uploadIds" },
           pageCount: 1,
@@ -247,7 +251,7 @@ const listGazettes = async ({ link, page, limit, skip }) => {
   const covers = await coverUrlsOf({ residentId: link.residentId, rows: data });
 
   return {
-    data: data.map(({ uploadIds, photoConsent, ...row }) => ({
+    data: data.map(({ uploadIds, photoConsent, photoSharingStoppedAt, ...row }) => ({
       ...row,
       coverUrl: covers.get(String(row.gazetteId)) || "",
       title: gazetteTitle(row.residentName),

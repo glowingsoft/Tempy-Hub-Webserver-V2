@@ -28,9 +28,9 @@ const {
   assertBranchInOrganization,
   scopeBranchFilter,
 } = require("./residentAccess");
-const { savePeepForResident } = require("@adminServices/peep/peepRecordService");
-const { inTransaction } = require("@appServices/family/familyLinkActions");
-const { encryptPasscode, decryptPasscode } = require("./residentPasscodeCrypto");
+const {
+  revokeResidentInvitations,
+} = require("@adminServices/visitors/accountInvitationToken");
 
 const PASSCODE_PATTERN = /^\d{4,32}$/;
 const QR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -441,6 +441,11 @@ const updateResident = async ({
     update.photographyConsent = parsePhotographyConsent(photographyConsent);
     update.photographyConsentCheckedAt = new Date();
     update.photographyConsentRecordedBy = actor?._id || null;
+    if (update.photographyConsent) {
+      update.photoSharingStoppedAt = null;
+    } else if (resident.photographyConsent === true) {
+      update.photoSharingStoppedAt = update.photographyConsentCheckedAt;
+    }
   }
   if (admissionStatus !== undefined) {
     update.admissionStatus = parseAdmissionStatus(admissionStatus);
@@ -622,7 +627,9 @@ const loadPeepByResident = async (residents) => {
   const records = await PeepRecord.find({
     residentId: { $in: residents.map((resident) => resident._id) },
   })
-    .select("residentId peepLevel mobilityNotes equipmentRequired assistanceRequired")
+    .select(
+      "residentId peepLevel mobilityNotes equipmentRequired assistanceRequired",
+    )
     .lean();
   return new Map(records.map((record) => [String(record.residentId), record]));
 };
@@ -905,6 +912,10 @@ const deactivateResident = async ({
   if (moved.modifiedCount !== 1) {
     throw new AppError("resident_not_admitted", 409);
   }
+  await revokeResidentInvitations({
+    residentId: resident._id,
+    actorId: actor._id,
+  });
 
   const cancelled = await FamilyVisit.updateMany(
     {
@@ -955,4 +966,5 @@ module.exports = {
   updateResident,
   setVisitorPasscode,
   verifyVisitorPasscode,
+  parseAdmissionStatus,
 };

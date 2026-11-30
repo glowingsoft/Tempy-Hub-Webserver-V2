@@ -24,6 +24,8 @@ const controller = require("../controllers/familyManageController");
 const staffController = require("../../admin/controllers/familyStaffController");
 const invitationController = require("../../admin/controllers/familyInvitationController");
 
+const messageLimiter = createRateLimiter("family-manage-messages", 15, 20);
+
 const router = express.Router();
 
 const photoLimiter = createRateLimiter("family-manage-photos", 15, 60);
@@ -37,7 +39,6 @@ const gazetteLimiter = createRateLimiter("family-manage-gazettes", 15, 60);
 const inviteLimiter = createRateLimiter("family-manage-invites", 15, 30);
 const sendLimiter = createRateLimiter("family-manage-newsletter-sends", 15, 20);
 
-// The Family tab of the site manager app.
 router.use(
   auth,
   requireMembership(),
@@ -69,6 +70,9 @@ router.post(
 
 router.get("/uploads", view, staffController.listUploads);
 router.get("/join-requests", view, staffController.listJoinRequests);
+
+router.get("/message", view, controller.getPrivateMessage);
+router.post("/message", messageLimiter, manage, controller.sendPrivateMessage);
 
 router.get("/posts/taggable-residents", view, controller.listTagOptions);
 router.post(

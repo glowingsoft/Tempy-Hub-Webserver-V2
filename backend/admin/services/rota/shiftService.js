@@ -16,6 +16,7 @@ const {
 } = require("@utils/paginate");
 const { generateMeta } = require("@utils/responseUtil");
 const { AppError } = require("@services/_errors/AppError");
+const { assertMayDecideForStaff } = require("@adminServices/staff/staffAccess");
 const {
   ShiftStatus,
   ShiftVisibility,
@@ -1119,13 +1120,11 @@ const approveClaim = async ({
   if (!shift) throw new AppError("shift_not_open", 400);
 
   const standing = await actorStanding(actor, organizationId);
-  await assertMayApproveForStaff({
+  assertMayManageStaff(standing, shift.branchId);
+  await assertMayDecideForStaff({
     standing,
-    actor,
     organizationId,
-    branchId: shift.branchId,
     targetStaffId: claim.staffId,
-    managerStaffId,
   });
 
   const session = await mongoose.startSession();
@@ -1201,13 +1200,11 @@ const rejectClaim = async ({
 
   const shift = await Shift.findById(claim.shiftId).select("branchId startsAt").lean();
   const standing = await actorStanding(actor, organizationId);
-  await assertMayApproveForStaff({
+  assertMayManageStaff(standing, shift?.branchId);
+  await assertMayDecideForStaff({
     standing,
-    actor,
     organizationId,
-    branchId: shift?.branchId || claim.branchId,
     targetStaffId: claim.staffId,
-    managerStaffId,
   });
 
   claim.status = ShiftClaimStatus.REJECTED;

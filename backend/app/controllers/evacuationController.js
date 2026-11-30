@@ -39,7 +39,7 @@ const myDrills = async (req, res) => {
   }
 };
 
-/** Active evacuation of a branch; managers also get the roll call, one page of unaccounted people at a time. */
+/** Staff: active evacuation for a branch (Alerts screens). */
 const getActiveEvacuation = async (req, res) => {
   try {
     const role = req.membership?.role;
@@ -49,7 +49,6 @@ const getActiveEvacuation = async (req, res) => {
       type: req.query.type,
       includeStats: false,
       selfUserId: req.user._id,
-      // a site manager sees their own site, the only one whose roll call they may open
       ...(role === MembershipRole.SITE_MANAGER ? { actor: req.user } : {}),
     });
 
@@ -96,6 +95,25 @@ const markMyself = async (req, res) => {
       locationLabel: req.body.locationLabel,
       geo: req.body.geo,
       clientEventId: req.body.clientEventId,
+    });
+
+    return sendResponse({
+      res,
+      statusCode: 200,
+      translationKey: "evac_check_saved",
+      data,
+    });
+  } catch (error) {
+    return handleServiceError(res, error, "some_thing_went_wrong");
+  }
+};
+
+const markResident = async (req, res) => {
+  try {
+    const data = await evacuationService.markResidentResponse({
+      resident: req.resident,
+      userId: req.user._id,
+      status: req.body?.status,
     });
 
     return sendResponse({
@@ -226,6 +244,7 @@ module.exports = {
   myDrills,
   getActiveEvacuation,
   markMyself,
+  markResident,
   alertFamilies,
   updateFamilies,
   allClearFamilies,

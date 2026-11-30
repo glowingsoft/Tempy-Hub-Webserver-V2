@@ -21,6 +21,7 @@ const {
 } = require("@utils/paginate");
 const { generateMeta } = require("@utils/responseUtil");
 const { AppError } = require("@services/_errors/AppError");
+const { assertMayDecideForStaff } = require("@adminServices/staff/staffAccess");
 const {
   CheckInMethod,
   PunctualityStatus,
@@ -980,6 +981,59 @@ const getTodayAttendance = async ({ userId, organizationId }) => {
   };
 };
 
+const noActions = {
+  canCheckIn: false,
+  canCheckOut: false,
+  canStartBreak: false,
+  canEndBreak: false,
+};
+
+const getAttendanceActions = async ({
+  userId,
+  organizationId,
+  now = new Date(),
+}) => {
+  const profile = await requireStaffProfile(userId, organizationId);
+  const [open, latest, settings, onLeave] = await Promise.all([
+    getOpenAttendanceDay(profile._id),
+    latestAttendanceForWorkDate(profile._id, startOfUtcDay(now)),
+    getBranchSettings(profile.branchId),
+    assertNotOnSickOrAbsence(profile._id, now).then(
+      () => false,
+      (error) => {
+        if (error.translationKey === "staff_on_sick_or_absence") return true;
+        throw error;
+      },
+    ),
+  ]);
+
+  const shift = open?.shiftId
+    ? await Shift.findById(open.shiftId).select("endsAt").lean()
+    : null;
+  const expired = Boolean(
+    open && autoCheckoutDueAtMs(open, shift, settings) <= now.getTime(),
+  );
+  const session = open && !expired ? open : null;
+  const onBreak = session?.presenceStatus === PresenceStatus.ON_BREAK;
+  const stale = expired && String(latest?._id) === String(open._id);
+
+  return {
+    presenceStatus: session
+      ? session.presenceStatus
+      : stale
+        ? PresenceStatus.CHECKED_OUT
+        : latest?.presenceStatus || null,
+    actions: {
+      canCheckIn:
+        !session && !onLeave && Boolean(settings.allowPhoneCheckIn),
+      canCheckOut: Boolean(session) && !onBreak,
+      canStartBreak:
+        Boolean(session) && !onBreak && Boolean(settings.enableBreaks),
+      canEndBreak: onBreak,
+    },
+  };
+};
+
 const clockIn = async ({
   userId,
   organizationId,
@@ -1831,6 +1885,11 @@ const updateAttendanceDay = async ({
 
   const standing = await actorStanding(actor, organizationId);
   assertMayManageStaff(standing, day.branchId);
+  await assertMayDecideForStaff({
+    standing,
+    organizationId,
+    targetStaffId: day.staffId,
+  });
 
   if (clockInAt !== undefined) day.clockInAt = new Date(clockInAt);
   if (clockOutAt !== undefined)
@@ -1935,6 +1994,11 @@ const approveChangeRequest = async ({
     managerStaffId,
   });
 
+  await assertMayDecideForStaff({
+    standing,
+    organizationId,
+    targetStaffId: day.staffId,
+  });
   const payload = request.payload || {};
   for (const key of CORRECTABLE_FIELDS) {
     if (payload[key] !== undefined) day[key] = payload[key];
@@ -1983,6 +2047,11 @@ const rejectChangeRequest = async ({
     managerStaffId,
   });
 
+  await assertMayDecideForStaff({
+    standing,
+    organizationId,
+    targetStaffId: day.staffId,
+  });
   request.status = ChangeRequestStatus.REJECTED;
   request.reviewedBy = actor._id;
   await request.save();
@@ -2042,6 +2111,11 @@ const approveRosterForDay = async ({
   const day = await loadAttendanceDayInOrg(attendanceDayId, organizationId);
   const standing = await actorStanding(actor, organizationId);
   assertMayManageStaff(standing, day.branchId);
+  await assertMayDecideForStaff({
+    standing,
+    organizationId,
+    targetStaffId: day.staffId,
+  });
 
   if (day.rosterRequestStatus === RosterRequestStatus.APPROVED && day.shiftId) {
     const shift = await getShift({
@@ -2084,6 +2158,11 @@ const rejectRosterForDay = async ({
   const day = await loadAttendanceDayInOrg(attendanceDayId, organizationId);
   const standing = await actorStanding(actor, organizationId);
   assertMayManageStaff(standing, day.branchId);
+  await assertMayDecideForStaff({
+    standing,
+    organizationId,
+    targetStaffId: day.staffId,
+  });
 
   if (day.rosterRequestStatus === RosterRequestStatus.APPROVED || day.shiftId) {
     throw new AppError("attendance_already_rostered", 409);
@@ -3045,6 +3124,8 @@ const sicknessRateReport = async ({
 
 module.exports = {
   sicknessRateReport,
+  getAttendanceActions,
+  noActions,
   getTodayAttendance,
   getStaffAttendanceSnapshot,
   shapeStaffAttendance,

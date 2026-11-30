@@ -31,6 +31,9 @@ const {
 const {
   revokeResidentInvitations,
 } = require("@adminServices/visitors/accountInvitationToken");
+const { savePeepForResident } = require("@adminServices/peep/peepRecordService");
+const { inTransaction } = require("@appServices/family/familyLinkActions");
+const { encryptPasscode, decryptPasscode } = require("./residentPasscodeCrypto");
 
 const PASSCODE_PATTERN = /^\d{4,32}$/;
 const QR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

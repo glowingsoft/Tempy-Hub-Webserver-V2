@@ -39,7 +39,7 @@ const asManager = requireRoles(MANAGERS);
 const asUploader = requireRoles([...MANAGERS, MembershipRole.LINE_MANAGER]);
 
 router.get("/library", asManager, requirePermission(DOCUMENTS_VIEW), documentController.listLibrary);
-router.post("/bulk-upload", asManager, requirePermission(DOCUMENTS_MANAGE), receiveDocuments, documentController.bulkUpload);
+router.post("/bulk-upload", asUploader, requirePermission(DOCUMENTS_MANAGE), receiveDocuments, documentController.bulkUpload);
 router.get("/:documentId/signature-request", asManager, requirePermission(DOCUMENTS_MANAGE), documentController.getSignatureRequest);
 router.post("/:documentId/signature-request", asManager, requirePermission(DOCUMENTS_MANAGE), documentController.sendForSignature);
 router.delete("/:documentId", asManager, requirePermission(DOCUMENTS_MANAGE), documentController.deleteDocument);

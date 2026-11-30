@@ -1120,7 +1120,14 @@ const approveClaim = async ({
   if (!shift) throw new AppError("shift_not_open", 400);
 
   const standing = await actorStanding(actor, organizationId);
-  assertMayManageStaff(standing, shift.branchId);
+  await assertMayApproveForStaff({
+    standing,
+    actor,
+    organizationId,
+    branchId: shift.branchId,
+    targetStaffId: claim.staffId,
+    managerStaffId,
+  });
   await assertMayDecideForStaff({
     standing,
     organizationId,
@@ -1200,7 +1207,14 @@ const rejectClaim = async ({
 
   const shift = await Shift.findById(claim.shiftId).select("branchId startsAt").lean();
   const standing = await actorStanding(actor, organizationId);
-  assertMayManageStaff(standing, shift?.branchId);
+  await assertMayApproveForStaff({
+    standing,
+    actor,
+    organizationId,
+    branchId: shift?.branchId || claim.branchId,
+    targetStaffId: claim.staffId,
+    managerStaffId,
+  });
   await assertMayDecideForStaff({
     standing,
     organizationId,

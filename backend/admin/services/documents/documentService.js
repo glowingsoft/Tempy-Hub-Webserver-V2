@@ -16,6 +16,7 @@ const {
   DocumentScope,
   DocumentAudience,
   MembershipRole,
+  StaffProfileStatus,
 } = require("@models/domainEnums");
 const {
   actorStanding,

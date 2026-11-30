@@ -137,7 +137,7 @@ const authRequests = [
       "});",
     ],
     description:
-      "audience=resident is required; without it the account gets a family token. Works only while the resident is admitted and linked. access.resident holds residentId, name, photoUrl, roomNumber, organization and branch.",
+      "Send audience=resident. Without audience, an admitted resident who is not staff and has no active family link also signs in as resident. Works only while the resident is admitted and linked. access.resident holds residentId, name, photoUrl, roomNumber, organization and branch.",
   }),
 ];
 

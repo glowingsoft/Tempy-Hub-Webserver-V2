@@ -23,7 +23,6 @@ const {
   assertBranchInOrganization,
   scopeBranchFilter,
 } = require("./documentAccess");
-const { resolveCategoryId } = require("./documentCategoryService");
 const { resolveSubordinates } = require("@adminServices/staff/staffAccess");
 const {
   resolveCategoryId,

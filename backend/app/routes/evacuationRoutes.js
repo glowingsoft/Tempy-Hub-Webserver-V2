@@ -47,6 +47,8 @@ const SITE_MANAGERS = [
   MembershipRole.OWNER,
   MembershipRole.SITE_MANAGER,
 ];
+// Site managers plus line managers (who are scoped to their own team in the service).
+const SITE_TEAM = [...SITE_MANAGERS, MembershipRole.LINE_MANAGER];
 
 const ownSite = (req, res, next) => {
   const own = req.membership?.role === MembershipRole.SITE_MANAGER && req.membership.branchId;

@@ -366,6 +366,19 @@ const assertAudienceAccess = async (user, audience) => {
   throw new AppError("wrong_token_audience", 400);
 };
 
+const defaultAudience = async (user) => {
+  if (await isStaffAccount(user)) return AuthAudience.STAFF;
+
+  const [familyLink, resident] = await Promise.all([
+    FamilyMember.exists({
+      userId: user._id,
+      status: FamilyMemberStatus.ACTIVE,
+    }),
+    findResidentAccount(user._id),
+  ]);
+  return resident && !familyLink ? AuthAudience.RESIDENT : AuthAudience.FAMILY;
+};
+
 const isLoginBlockedStatus = (status) =>
   status === "restricted" || status === "suspended" || status === "inactive";
 
@@ -417,9 +430,7 @@ const login = async ({
 
   if (!audience) {
     // No audience sent: a staff/admin account is staff, anyone else is a family member.
-    audience = (await isStaffAccount(user))
-      ? AuthAudience.STAFF
-      : AuthAudience.FAMILY;
+    audience = await defaultAudience(user);
   }
 
   const access = await assertAudienceAccess(user, audience);

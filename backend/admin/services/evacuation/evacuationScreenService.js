@@ -21,19 +21,12 @@ const { AppError } = require("@services/_errors/AppError");
 const { generateMeta } = require("@utils/responseUtil");
 const { sendUserNotifications } = require("@commonServices/communication/communicationService");
 const { resolveLiveBranchId } = require("@adminServices/siteLive/siteLiveService");
-const { actorStanding, assertMayManageStaff } = require("@adminServices/staff/staffAccess");
+const { actorStanding, assertMayRaiseEvacuation } = require("@adminServices/staff/staffAccess");
 const { toObjectId, isValidObjectId } = require("@appServices/family/familyPipeline");
 
 /** Log A Drill: managers as before; a line manager only at their own site. */
-const assertMayLogDrill = (standing, branchId) => {
-  if (standing.role !== MembershipRole.LINE_MANAGER) {
-    assertMayManageStaff(standing, branchId);
-    return;
-  }
-  if (!standing.branchId || String(standing.branchId) !== String(branchId)) {
-    throw new AppError("outside_managed_branch", 403);
-  }
-};
+const assertMayLogDrill = (standing, branchId) =>
+  assertMayRaiseEvacuation(standing, branchId);
 
 const DEFAULT_TZ = "Europe/London";
 const YEARLY_TARGET = 4;

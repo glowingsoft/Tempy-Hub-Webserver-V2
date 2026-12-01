@@ -6,6 +6,7 @@ const { ModuleSlug } = require("@models/domainEnums");
 const {
   actorStanding,
   assertMayManageStaff,
+  assertMayAssignDocumentSignatures,
   assertBranchInOrganization,
   scopeBranchFilter,
   duplicateKey,
@@ -25,6 +26,7 @@ module.exports = {
   DOCUMENTS_MANAGE,
   actorStanding,
   assertMayManageStaff,
+  assertMayAssignDocumentSignatures,
   assertBranchInOrganization,
   scopeBranchFilter,
   duplicateKey,

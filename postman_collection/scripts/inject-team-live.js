@@ -83,6 +83,9 @@ for (const FILE of FILES) {
       req("line home", "GET", ["app", "line-home"], {
         header: orgHeader,
       }),
+      req("my own shifts", "GET", ["app", "line-home", "own-shifts"], {
+        header: orgHeader,
+      }),
       req("my team today", "GET", ["app", "line-home", "today"], {
         header: orgHeader,
         query: "tab=onShift&page=1&limit=20",
@@ -139,6 +142,11 @@ for (const FILE of FILES) {
         "line home",
         "GET",
         ["admin", "organizations", "{{organizationId}}", "line-home"]
+      ),
+      req(
+        "my own shifts",
+        "GET",
+        ["admin", "organizations", "{{organizationId}}", "line-home", "own-shifts"]
       ),
       req(
         "my team today",

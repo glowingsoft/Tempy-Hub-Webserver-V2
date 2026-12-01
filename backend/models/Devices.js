@@ -8,7 +8,7 @@ const DeviceSchema = mongoose.Schema({
   },
   deviceType: {
     type: String,
-    enum: ["android", "ios"],
+    enum: ["android", "ios", "web"],
     default: "android",
     required: [true, "device_type_required"],
   },

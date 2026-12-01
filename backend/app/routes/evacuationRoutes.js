@@ -51,7 +51,11 @@ const SITE_MANAGERS = [
 const SITE_TEAM = [...SITE_MANAGERS, MembershipRole.LINE_MANAGER];
 
 const ownSite = (req, res, next) => {
-  const own = req.membership?.role === MembershipRole.SITE_MANAGER && req.membership.branchId;
+  const role = req.membership?.role;
+  const own =
+    (role === MembershipRole.SITE_MANAGER ||
+      role === MembershipRole.LINE_MANAGER) &&
+    req.membership.branchId;
   if (own && !req.body?.branchId) req.body = { ...req.body, branchId: String(own) };
   next();
 };
@@ -64,8 +68,7 @@ router.get(
 );
 router.post(
   "/",
-  requireRoles(SITE_MANAGERS),
-  requirePermission(EVAC_MANAGE),
+  requireRoles(SITE_TEAM),
   ownSite,
   evacuationController.raiseEvacuation
 );
@@ -97,8 +100,7 @@ router.post(
 );
 router.post(
   "/:evacuationEventId/close",
-  requireRoles(SITE_MANAGERS),
-  requirePermission(EVAC_MANAGE),
+  requireRoles(SITE_TEAM),
   adminEvacuationController.closeEvacuation
 );
 

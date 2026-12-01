@@ -3,6 +3,8 @@ const { ModuleSlug } = require("@models/domainEnums");
 const {
   actorStanding,
   assertMayManageStaff,
+  assertMayRaiseEvacuation,
+  assertMayCloseEvacuation,
   assertBranchInOrganization,
   scopeBranchFilter,
   MANAGER_ROLES,
@@ -18,6 +20,8 @@ module.exports = {
   EVAC_APPROVE,
   actorStanding,
   assertMayManageStaff,
+  assertMayRaiseEvacuation,
+  assertMayCloseEvacuation,
   assertBranchInOrganization,
   scopeBranchFilter,
   MANAGER_ROLES,

@@ -16966,7 +16966,7 @@
                     "home"
                   ]
                 },
-                "description": "Resident app Home tab in one call. Run Login Resident first. Returns resident { name, photoUrl, homeName }, status { isOut, label, destination, since, expectedReturnAt }, unread { notifications } (unread count for the bell badge, same as meta.unread on GET /notifications), photos { newCount }, gazette { gazetteId, issueNumber, messageCount, printedAt, subtitle, isNew } for the latest printed gazette or null (isNew turns false once the resident opens it), newsletter { newsletterId, title, month, issueNumber, sentAt, subtitle, isNew } for the home's latest in-app newsletter or null, and evacuation { evacuationEventId, type (mock or real), title, startedAt, assemblyPoint, checkStatus, residentResponse, residentRespondedAt } while a drill or fire is active at the home, otherwise null. Answer it with POST /app/evacuations/me/check. Photos and newsletter are empty when Family Engagement is off; evacuation is null when that module is off."
+                "description": "Resident app Home tab in one call. Run Login Resident first. Returns resident { name, photoUrl, homeName }, status { isOut, label, destination, since, expectedReturnAt }, carerCall { phoneNumber } (the number the Call a Carer button opens in the phone's dialler, set per home by admins as carerCallPhone; null when the home has not set one, so hide or disable the button), unread { notifications } (unread count for the bell badge, same as meta.unread on GET /notifications), photos { newCount }, gazette { gazetteId, issueNumber, messageCount, printedAt, subtitle, isNew } for the latest printed gazette or null (isNew turns false once the resident opens it), newsletter { newsletterId, title, month, issueNumber, sentAt, subtitle, isNew } for the home's latest in-app newsletter or null, and evacuation { evacuationEventId, type (mock or real), title, startedAt, assemblyPoint, checkStatus, residentResponse, residentRespondedAt } while a drill or fire is active at the home, otherwise null. Answer it with POST /app/evacuations/me/check. Photos and newsletter are empty when Family Engagement is off; evacuation is null when that module is off."
               },
               "response": []
             },
@@ -17069,7 +17069,7 @@
                     "settings"
                   ]
                 },
-                "description": "Settings on the resident app's My Profile screen: { largeText, soundAlerts, sharePhotos }. The rest of the screen comes from the common profile APIs."
+                "description": "Settings on the resident app's My Profile screen: { profile { profileIcon, name, roomNumber, branchName, organizationName }, largeText, soundAlerts, sharePhotos }. profileIcon is the resident's account picture, or the photo staff set on the resident record when they have none. profile is read-only: update my settings ignores it."
               },
               "response": []
             },
@@ -17114,7 +17114,7 @@
                     "settings"
                   ]
                 },
-                "description": "Saves one or more settings; settings left out keep their value. Each must be true or false. sharePhotos is the resident's photography consent, recorded with the time and the resident as recorder; turning it off stops new photos being shared, and photos shared before then stay visible. Returns { largeText, soundAlerts, sharePhotos }. 400 invalid_resident_setting or nothing_to_update."
+                "description": "Saves one or more settings; settings left out keep their value. Each must be true or false. sharePhotos is the resident's photography consent, recorded with the time and the resident as recorder; turning it off stops new photos being shared, and photos shared before then stay visible. Returns { largeText, soundAlerts, sharePhotos }. 400 invalid_resident_setting or nothing_to_update. Only largeText, soundAlerts and sharePhotos can be changed; profile and any other fields in the body are ignored. Returns the same shape as get my settings, profile included."
               },
               "response": []
             }
@@ -18719,7 +18719,7 @@
                 "header": [],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Willow House\",\n  \"timezone\": \"Europe/London\",\n  \"assemblyPoint\": \"Front car park\",\n  \"settings\": {\n    \"enableBreaks\": true,\n    \"lateGraceMinutes\": 5,\n    \"allowPhoneCheckIn\": false\n  },\n  \"manager\": {\n    \"email\": \"{{inviteEmail}}\",\n    \"name\": \"Site Manager Name\",\n    \"jobTitleId\": \"{{jobTitleId}}\",\n    \"startDate\": \"2026-02-01T00:00:00.000Z\"\n  }\n}\n",
+                  "raw": "{\n  \"name\": \"Willow House\",\n  \"timezone\": \"Europe/London\",\n  \"assemblyPoint\": \"Front car park\",\n  \"settings\": {\n    \"enableBreaks\": true,\n    \"lateGraceMinutes\": 5,\n    \"allowPhoneCheckIn\": false\n  },\n  \"manager\": {\n    \"email\": \"{{inviteEmail}}\",\n    \"name\": \"Site Manager Name\",\n    \"jobTitleId\": \"{{jobTitleId}}\",\n    \"startDate\": \"2026-02-01T00:00:00.000Z\"\n  },\n  \"carerCallPhone\": \"+44 20 7946 0000\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -18738,7 +18738,7 @@
                     "branches"
                   ]
                 },
-                "description": "The Branch ID (code) is generated by the system. Saves branchId to collection variables."
+                "description": "The Branch ID (code) is generated by the system. Saves branchId to collection variables. carerCallPhone (optional): the number the resident app's Call a Carer button dials for this home. Digits, spaces, +, - and brackets, 5-25 characters; \"\" or null clears it. 400 invalid_carer_call_phone."
               },
               "response": [
                 {
@@ -18991,7 +18991,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"assemblyPoint\": \"Rear garden gate\",\n  \"emergencyPin\": \"123456\",\n  \"settings\": {\n    \"allowPhoneCheckIn\": true,\n    \"lateGraceMinutes\": 10\n  }\n}\n",
+                  "raw": "{\n  \"assemblyPoint\": \"Rear garden gate\",\n  \"emergencyPin\": \"123456\",\n  \"settings\": {\n    \"allowPhoneCheckIn\": true,\n    \"lateGraceMinutes\": 10\n  },\n  \"carerCallPhone\": \"+44 20 7946 0000\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19009,7 +19009,7 @@
                     "{{branchId}}"
                   ]
                 },
-                "description": "Requires superAdmin, owner, or siteManager. emergencyPin is hashed and never returned."
+                "description": "Requires superAdmin, owner, or siteManager. emergencyPin is hashed and never returned. carerCallPhone (optional): the number the resident app's Call a Carer button dials for this home. Digits, spaces, +, - and brackets, 5-25 characters; \"\" or null clears it. 400 invalid_carer_call_phone."
               },
               "response": []
             },

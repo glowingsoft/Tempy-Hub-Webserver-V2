@@ -154,6 +154,7 @@ const getSettings = async (req, res) => {
   try {
     const data = await residentSettingsService.getSettings({
       resident: req.resident,
+      userId: req.user._id,
     });
     return sendResponse({
       res,

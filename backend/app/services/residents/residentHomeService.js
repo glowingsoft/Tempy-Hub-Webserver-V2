@@ -79,6 +79,7 @@ const getHomeScreen = async ({ resident, userId }) => {
       homeName: resident.branchName,
     },
     status: homeStatus(record),
+    carerCall: { phoneNumber: resident.carerCallPhone || null },
     unread: { notifications },
     photos: { newCount },
     gazette: homeGazette(gazette, record?.gazetteSeenAt),

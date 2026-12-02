@@ -885,5 +885,6 @@
   "invalid_week_start": "Week start must be a date in the form YYYY-MM-DD",
   "invalid_compliance_tab": "Tab must be supervision, appraisal, competency or training",
   "invalid_compliance_filter": "Choose either a role or a staff member, not both",
-  "invalid_job_title_id": "Invalid job title id"
+  "invalid_job_title_id": "Invalid job title id",
+  "invalid_carer_call_phone": "Enter a valid phone number for the carer call button"
 }

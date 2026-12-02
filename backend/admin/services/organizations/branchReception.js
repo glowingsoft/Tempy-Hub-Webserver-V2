@@ -30,4 +30,12 @@ const receptionChanges = (reception) => {
   );
 };
 
-module.exports = { receptionChanges };
+const carerCallPhoneOf = (value) => {
+  if (value === null) return "";
+  if (typeof value !== "string") throw new AppError("invalid_carer_call_phone", 400);
+  const text = value.trim();
+  if (text && !RULES.phone(text)) throw new AppError("invalid_carer_call_phone", 400);
+  return text;
+};
+
+module.exports = { receptionChanges, carerCallPhoneOf };

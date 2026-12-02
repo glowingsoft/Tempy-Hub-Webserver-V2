@@ -2,7 +2,7 @@ const crypto = require("crypto");
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const { Branch } = require("@models/Branch");
-const { receptionChanges } = require("./branchReception");
+const { receptionChanges, carerCallPhoneOf } = require("./branchReception");
 const { Organization } = require("@models/Organization");
 const { BranchActivationCode } = require("@models/BranchActivationCode");
 const { User } = require("@models/UserModel");
@@ -367,6 +367,7 @@ const createBranch = async ({
   address,
   timezone,
   assemblyPoint,
+  carerCallPhone,
   settings,
   manager,
 }) => {
@@ -383,6 +384,8 @@ const createBranch = async ({
     address: address ?? null,
     timezone: timezone || "Europe/London",
     assemblyPoint: assemblyPoint || "",
+    carerCallPhone:
+      carerCallPhone === undefined ? "" : carerCallPhoneOf(carerCallPhone),
     settings: buildSettings(settings),
     status: BranchStatus.ACTIVE,
     activatedAt: new Date(),
@@ -624,6 +627,7 @@ const updateBranch = async ({
   timezone,
   assemblyPoint,
   reception,
+  carerCallPhone,
   settings,
   emergencyPin,
   status,
@@ -644,6 +648,9 @@ const updateBranch = async ({
   if (address !== undefined) update.address = address;
   if (timezone !== undefined) update.timezone = timezone;
   if (assemblyPoint !== undefined) update.assemblyPoint = assemblyPoint;
+  if (carerCallPhone !== undefined) {
+    update.carerCallPhone = carerCallPhoneOf(carerCallPhone);
+  }
 
   if (settings) {
     for (const field of SETTING_FIELDS) {

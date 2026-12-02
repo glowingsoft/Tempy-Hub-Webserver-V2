@@ -5,7 +5,11 @@ const {
   requireRoles,
 } = require("@middlewares/membershipMiddleware");
 const { MembershipRole } = require("@models/domainEnums");
-const { getHome, getToday } = require("../../admin/controllers/lineHomeController");
+const {
+  getHome,
+  getToday,
+  getOwnShifts,
+} = require("../../admin/controllers/lineHomeController");
 
 const router = express.Router();
 
@@ -16,6 +20,7 @@ router.use(
 );
 
 router.get("/today", getToday);
+router.get("/own-shifts", getOwnShifts);
 router.get("/", getHome);
 
 module.exports = router;

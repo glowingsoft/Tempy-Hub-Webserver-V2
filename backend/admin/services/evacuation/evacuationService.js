@@ -30,6 +30,8 @@ const {
 const {
   actorStanding,
   assertMayManageStaff,
+  assertMayRaiseEvacuation,
+  assertMayCloseEvacuation,
   assertBranchInOrganization,
   scopeBranchFilter,
   MANAGER_ROLES,
@@ -859,13 +861,20 @@ const startEvacuation = async ({
   kioskId = null,
   actor = null,
 }) => {
-  const branchOid = toObjectId(branchId);
   const evacuationType = parseEvacuationType(type);
+  let siteId = branchId;
 
   if (actor && organizationId) {
     const standing = await actorStanding(actor, organizationId);
-    assertMayManageStaff(standing, branchOid);
+    if (standing.role === MembershipRole.LINE_MANAGER && !siteId) {
+      siteId = standing.branchId;
+    }
+    siteId = toObjectId(siteId);
+    assertMayRaiseEvacuation(standing, siteId);
   }
+
+  const branchOid =
+    siteId instanceof mongoose.Types.ObjectId ? siteId : toObjectId(siteId);
 
   const branchMatch = { _id: branchOid };
   if (organizationId) branchMatch.organizationId = toObjectId(organizationId);
@@ -1160,6 +1169,7 @@ const closeEvacuation = async ({
         branchId: 1,
         status: 1,
         kioskId: 1,
+        startedByUserId: 1,
       },
     },
   ]);
@@ -1171,7 +1181,12 @@ const closeEvacuation = async ({
     }
   } else if (actor) {
     const standing = await actorStanding(actor, organizationId);
-    assertMayManageStaff(standing, eventRow.branchId);
+    assertMayCloseEvacuation({
+      standing,
+      branchId: eventRow.branchId,
+      startedByUserId: eventRow.startedByUserId,
+      actorId: actor._id,
+    });
   } else {
     throw new AppError("insufficient_role", 403);
   }

@@ -37,11 +37,12 @@ const MANAGERS = [
 const asManager = requireRoles(MANAGERS);
 // Line managers upload to their own site, with documentsEsign.manage granted.
 const asUploader = requireRoles([...MANAGERS, MembershipRole.LINE_MANAGER]);
+const asAssigner = asUploader;
 
 router.get("/library", asManager, requirePermission(DOCUMENTS_VIEW), documentController.listLibrary);
 router.post("/bulk-upload", asUploader, requirePermission(DOCUMENTS_MANAGE), receiveDocuments, documentController.bulkUpload);
-router.get("/:documentId/signature-request", asManager, requirePermission(DOCUMENTS_MANAGE), documentController.getSignatureRequest);
-router.post("/:documentId/signature-request", asManager, requirePermission(DOCUMENTS_MANAGE), documentController.sendForSignature);
+router.get("/:documentId/signature-request", asAssigner, requirePermission(DOCUMENTS_MANAGE), documentController.getSignatureRequest);
+router.post("/:documentId/signature-request", asAssigner, requirePermission(DOCUMENTS_MANAGE), documentController.sendForSignature);
 router.delete("/:documentId", asManager, requirePermission(DOCUMENTS_MANAGE), documentController.deleteDocument);
 router.get("/visitor-library", asManager, requirePermission(DOCUMENTS_VIEW), documentController.listVisitorDocuments);
 router.post("/qr-code", asManager, requirePermission(DOCUMENTS_MANAGE), documentController.createQrCode);

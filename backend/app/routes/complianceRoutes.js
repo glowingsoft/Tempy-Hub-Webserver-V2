@@ -37,5 +37,6 @@ router.get(
   asTeamManager,
   complianceController.exportTeamCompliance,
 );
+router.get("/team/:staffId", asTeamManager, complianceController.getStaffOverview);
 
 module.exports = router;

@@ -137,6 +137,12 @@ scoped.get(
 );
 
 scoped.get(
+  "/line-home/own-shifts",
+  requireRoles([MembershipRole.LINE_MANAGER]),
+  lineHomeController.getOwnShifts,
+);
+
+scoped.get(
   "/site-live/activity",
   requireRoles(MANAGERS),
   siteLiveController.getSiteLiveActivity,
@@ -646,9 +652,8 @@ scoped.get(
 );
 scoped.post(
   "/evacuations",
-  requireRoles(MANAGERS),
+  requireRoles(TEAM_APPROVER_ROLES),
   requireModule(ModuleSlug.FIRE_DRILL_EVACUATION),
-  requirePermission(EVAC_MANAGE),
   evacuationController.startEvacuation,
 );
 

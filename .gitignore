@@ -134,6 +134,8 @@ dist
 /uploads
 /uploads/**
 secretAssets/*
+backend/secretAssets/**
+**/secretAssets/**
 .cursor
 docs/
 

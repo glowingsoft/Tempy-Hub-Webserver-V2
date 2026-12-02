@@ -35,8 +35,7 @@ router.get(
 
 router.post(
   "/:evacuationEventId/close",
-  requireRoles(MANAGERS),
-  requirePermission(EVAC_MANAGE),
+  requireRoles([...MANAGERS, MembershipRole.LINE_MANAGER]),
   evacuationController.closeEvacuation
 );
 

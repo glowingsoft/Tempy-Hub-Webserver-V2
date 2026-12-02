@@ -69,6 +69,49 @@ const assertMayManageStaff = (standing, branchId) => {
   }
 };
 
+/** Line managers may assign signatures only on their own site. */
+const assertMayAssignDocumentSignatures = (standing, branchId) => {
+  if (standing.role === MembershipRole.LINE_MANAGER) {
+    if (
+      !standing.branchId ||
+      !branchId ||
+      String(standing.branchId) !== String(branchId)
+    ) {
+      throw new AppError("outside_managed_branch", 403);
+    }
+    return;
+  }
+  assertMayManageStaff(standing, branchId);
+};
+
+/** Start / log a drill: site managers as before; line managers only on their own site. */
+const assertMayRaiseEvacuation = (standing, branchId) => {
+  if (standing.role === MembershipRole.LINE_MANAGER) {
+    if (!standing.branchId || !branchId || String(standing.branchId) !== String(branchId)) {
+      throw new AppError("outside_managed_branch", 403);
+    }
+    return;
+  }
+  assertMayManageStaff(standing, branchId);
+};
+
+/** Line managers may close only a live event they started on their site. */
+const assertMayCloseEvacuation = ({
+  standing,
+  branchId,
+  startedByUserId,
+  actorId,
+}) => {
+  if (standing.role === MembershipRole.LINE_MANAGER) {
+    assertMayRaiseEvacuation(standing, branchId);
+    if (String(startedByUserId || "") !== String(actorId)) {
+      throw new AppError("insufficient_role", 403);
+    }
+    return;
+  }
+  assertMayManageStaff(standing, branchId);
+};
+
 /**
  * Owner / Site Manager: branch-scoped manage rules.
  * Line Manager: only the staff who report to them (and same branch when scoped).
@@ -418,6 +461,9 @@ module.exports = {
   STAFF_PROFILE_ROLES,
   actorStanding,
   assertMayManageStaff,
+  assertMayAssignDocumentSignatures,
+  assertMayRaiseEvacuation,
+  assertMayCloseEvacuation,
   assertOneActiveMembershipPerOrg,
   assertRoleMayHaveStaffProfile,
   assertMayDecideForStaff,

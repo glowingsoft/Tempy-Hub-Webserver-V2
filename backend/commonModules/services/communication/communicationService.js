@@ -57,72 +57,71 @@ const sendSmsViaPinpointAws = async ({ phoneNumber, otp }) => {
 };
 
 const sendNotification = async (recipients, payload) => {
-  const androidTokens = [];
-  const iosTokens = [];
-
-  recipients.forEach((recipient) => {
-    if (recipient.deviceType === "android") {
-      androidTokens.push(recipient.deviceId);
-    } else if (recipient.deviceType === "ios") {
-      iosTokens.push(recipient.deviceId);
-    }
-  });
-
-  const androidPayload = {
-    notification: {
-      title: payload.title,
-      body: payload.body,
-    },
-    data: payload.data,
+  const notification = {
+    title: payload.title,
+    body: payload.body,
   };
 
-  const iosPayload = {
-    notification: {
-      title: payload.title,
-      body: payload.body,
+  const payloadsByType = {
+    android: {
+      notification,
+      data: payload.data,
     },
-    apns: {
-      payload: {
-        aps: {
-          alert: {
-            title: payload.title,
-            body: payload.body,
+    ios: {
+      notification,
+      apns: {
+        payload: {
+          aps: {
+            alert: {
+              title: payload.title,
+              body: payload.body,
+            },
+            sound: "default",
+            badge: 1,
           },
-          sound: "default",
-          badge: 1,
+        },
+      },
+      data: payload.data,
+    },
+    web: {
+      notification,
+      data: payload.data,
+      webpush: {
+        notification: {
+          title: payload.title,
+          body: payload.body,
         },
       },
     },
-    data: payload.data,
   };
 
+  const groups = { android: [], ios: [], web: [] };
+  recipients.forEach((recipient, index) => {
+    if (groups[recipient.deviceType]) {
+      groups[recipient.deviceType].push({ token: recipient.deviceId, index });
+    }
+  });
+
   try {
-    const promises = [];
-
-    if (androidTokens.length > 0) {
-      promises.push(
-        adminFireBConfig.messaging().sendEachForMulticast({
-          tokens: androidTokens,
-          ...androidPayload,
-        })
-      );
-    }
-
-    if (iosTokens.length > 0) {
-      promises.push(
-        adminFireBConfig.messaging().sendEachForMulticast({
-          tokens: iosTokens,
-          ...iosPayload,
-        })
-      );
-    }
-
-    const responses = await Promise.all(promises);
-    const result = { responses: [] };
-    responses.forEach((response) => {
-      result.responses = result.responses.concat(response.responses);
+    const aligned = new Array(recipients.length);
+    const promises = Object.entries(groups).map(async ([type, group]) => {
+      if (group.length === 0) return;
+      const response = await adminFireBConfig.messaging().sendEachForMulticast({
+        tokens: group.map((item) => item.token),
+        ...payloadsByType[type],
+      });
+      response.responses.forEach((resp, i) => {
+        aligned[group[i].index] = resp;
+      });
     });
-    return result;
+
+    await Promise.all(promises);
+    return {
+      responses: aligned.map(
+        (resp) =>
+          resp || { success: false, error: { message: "unsupported_device_type" } }
+      ),
+    };
   } catch (error) {
     console.error("Error sending notifications:", error);
     throw error;

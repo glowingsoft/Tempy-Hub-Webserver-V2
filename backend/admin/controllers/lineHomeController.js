@@ -2,6 +2,7 @@ const { respond } = require("@utils/controllerResponse");
 const { parsePaginationParams } = require("@utils/responseUtil");
 const lineHomeService = require("@adminServices/dashboard/lineHomeService");
 const lineHomeTodayService = require("@adminServices/dashboard/lineHomeTodayService");
+const lineHomeOwnShiftsService = require("@adminServices/dashboard/lineHomeOwnShiftsService");
 
 const getHome = respond((req) =>
   lineHomeService.getLineHome({
@@ -25,4 +26,11 @@ const getToday = respond(
   { paged: true },
 );
 
-module.exports = { getHome, getToday };
+const getOwnShifts = respond((req) =>
+  lineHomeOwnShiftsService.getOwnShifts({
+    actor: req.user,
+    organizationId: req.orgId,
+  }),
+);
+
+module.exports = { getHome, getToday, getOwnShifts };

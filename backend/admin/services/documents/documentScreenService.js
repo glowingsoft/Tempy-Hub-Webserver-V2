@@ -11,13 +11,18 @@ const { Branch } = require("@models/Branch");
 const { generateMeta } = require("@utils/responseUtil");
 const { toPublicImageUrl } = require("@utils/imageHelper");
 const { AppError } = require("@services/_errors/AppError");
-const { DocumentAudience, StaffProfileStatus } = require("@models/domainEnums");
+const {
+  DocumentAudience,
+  StaffProfileStatus,
+  MembershipRole,
+} = require("@models/domainEnums");
 const {
   actorStanding,
-  assertMayManageStaff,
+  assertMayAssignDocumentSignatures,
   assertBranchInOrganization,
   scopeBranchFilter,
 } = require("./documentAccess");
+const { resolveSubordinates } = require("@adminServices/staff/staffAccess");
 const {
   versionFile,
   fileType,
@@ -39,9 +44,9 @@ const siteOf = async ({ actor, organizationId, branchId }) => {
   const standing = await actorStanding(actor, organizationId);
   const siteId = scopeBranchFilter(standing, branchId);
   if (!siteId) throw new AppError("branch_scope_required", 400);
-  assertMayManageStaff(standing, siteId);
+  assertMayAssignDocumentSignatures(standing, siteId);
   await assertBranchInOrganization(siteId, organizationId);
-  return siteId;
+  return { siteId, standing };
 };
 
 const activeStaff = (organizationId, branchId) =>
@@ -52,6 +57,30 @@ const activeStaff = (organizationId, branchId) =>
   })
     .select("_id branchId userId photoUrl jobTitleId departmentIds")
     .lean();
+
+const assignableStaff = async ({
+  actor,
+  standing,
+  organizationId,
+  siteId,
+}) => {
+  const staff = await activeStaff(organizationId, siteId);
+  if (standing.role !== MembershipRole.LINE_MANAGER) return staff;
+  const reports = await resolveSubordinates({
+    userId: actor._id,
+    organizationId,
+  });
+  const allowed = new Set(
+    reports
+      .filter(
+        (row) =>
+          row.status === StaffProfileStatus.ACTIVE &&
+          String(row.branchId) === String(siteId),
+      )
+      .map((row) => String(row._id)),
+  );
+  return staff.filter((row) => allowed.has(String(row._id)));
+};
 
 const versionsById = async (ids) => {
   if (!ids.length) return new Map();
@@ -100,7 +129,7 @@ const getDocumentsScreen = async ({
   limit,
   skip,
 }) => {
-  const siteId = await siteOf({ actor, organizationId, branchId });
+  const { siteId } = await siteOf({ actor, organizationId, branchId });
   const [documents, staff] = await Promise.all([
     Document.find({
       organizationId,
@@ -179,7 +208,7 @@ const signableDocument = async ({
     .select(DOCUMENT_FIELDS)
     .lean();
   if (!document) throw new AppError("document_not_found", 404);
-  const siteId = await siteOf({
+  const { siteId, standing } = await siteOf({
     actor,
     organizationId,
     branchId: branchId || document.branchId,
@@ -197,14 +226,26 @@ const signableDocument = async ({
     throw new AppError("visitor_document_not_assignable", 400);
   }
   const branch = await Branch.findById(siteId).select("timezone").lean();
-  return { document, siteId, timezone: branch?.timezone || DEFAULT_TIMEZONE };
+  return {
+    document,
+    siteId,
+    standing,
+    timezone: branch?.timezone || DEFAULT_TIMEZONE,
+  };
 };
 
 const getSignatureRequest = async (params) => {
-  const { document, siteId, timezone } = await signableDocument(params);
+  const { document, siteId, standing, timezone } = await signableDocument(
+    params,
+  );
   const [versions, staff] = await Promise.all([
     versionsById([document.currentVersionId]),
-    activeStaff(params.organizationId, siteId),
+    assignableStaff({
+      actor: params.actor,
+      standing,
+      organizationId: params.organizationId,
+      siteId,
+    }),
   ]);
   const [users, jobTitles, departments] = await Promise.all([
     User.find({ _id: { $in: staff.map((row) => row.userId) } })
@@ -269,12 +310,19 @@ const getSignatureRequest = async (params) => {
 };
 
 const sendForSignature = async ({ staffIds, signBy, ...params }) => {
-  const { document, siteId, timezone } = await signableDocument(params);
+  const { document, siteId, standing, timezone } = await signableDocument(
+    params,
+  );
 
   const ids = [
     ...new Set((Array.isArray(staffIds) ? staffIds : []).map(String)),
   ];
-  const staff = await activeStaff(params.organizationId, siteId);
+  const staff = await assignableStaff({
+    actor: params.actor,
+    standing,
+    organizationId: params.organizationId,
+    siteId,
+  });
   const staffById = mapById(staff);
   if (!ids.length || ids.some((id) => !staffById.has(id))) {
     throw new AppError("invalid_signature_staff", 400);

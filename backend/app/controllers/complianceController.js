@@ -1,6 +1,7 @@
-const { sendResponse, parsePaginationParams } = require("@utils/responseUtil");
+const { sendResponse, parsePaginationParams, validateParams } = require("@utils/responseUtil");
 const { myCompliance } = require("@adminServices/staff/staffComplianceService");
 const teamComplianceService = require("@adminServices/dashboard/teamComplianceService");
+const { getStaffOverview } = require("@adminServices/staff/staffOverviewService");
 const { signedUrlFromShortToken } = require("@commonServices/uploads/uploadAwsService");
 const { handleServiceError } = require("@services/_errors/handleServiceError");
 
@@ -19,6 +20,25 @@ const getMyCompliance = async (req, res) => {
     const data = await myCompliance({
       actor: req.user,
       organizationId: req.orgId,
+    });
+    return sendResponse({
+      res,
+      statusCode: 200,
+      translationKey: "data_fetched_successfully",
+      data,
+    });
+  } catch (error) {
+    return handleServiceError(res, error, "some_thing_went_wrong");
+  }
+};
+
+const getStaffOverviewHandler = async (req, res) => {
+  if (!validateParams(req, res, { objectIdFields: ["staffId"] })) return;
+  try {
+    const data = await getStaffOverview({
+      actor: req.user,
+      organizationId: req.orgId,
+      staffId: req.params.staffId,
     });
     return sendResponse({
       res,
@@ -88,6 +108,7 @@ const downloadTeamComplianceExport = async (req, res) => {
 
 module.exports = {
   getMyCompliance,
+  getStaffOverview: getStaffOverviewHandler,
   getTeamCompliance,
   exportTeamCompliance,
   downloadTeamComplianceExport,

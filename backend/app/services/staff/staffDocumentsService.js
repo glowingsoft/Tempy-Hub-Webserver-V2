@@ -11,6 +11,7 @@ const {
   StaffProfileStatus,
 } = require("@models/domainEnums");
 const { duplicateKey } = require("@adminServices/staff/staffAccess");
+const { toPublicImageUrl } = require("@utils/imageHelper");
 const {
   shapeDocument,
   versionLookup,
@@ -79,7 +80,14 @@ const signatureLookup = (staffId) => [
             signerStaffId: staffId,
           },
         },
-        { $project: { signedAt: 1, signatureUrl: 1 } },
+        {
+          $project: {
+            signedAt: 1,
+            signatureUrl: 1,
+            signerName: 1,
+            documentVersionId: 1,
+          },
+        },
         { $limit: 1 },
       ],
       as: "_signature",
@@ -91,6 +99,9 @@ const shapeStaffDocument = (row, staff) => {
   const base = shapeDocument(row);
   const signature = row._signature?.[0] || null;
   const uploadedBy = uploadedByOf(row);
+  const signatureUrl = signature?.signatureUrl
+    ? toPublicImageUrl(signature.signatureUrl)
+    : null;
   return {
     ...base,
     requiresSignature:
@@ -99,6 +110,10 @@ const shapeStaffDocument = (row, staff) => {
     version: base.version ? { ...base.version, uploadedBy } : null,
     signed: Boolean(signature),
     signedAt: signature?.signedAt || null,
+    signatureUrl,
+    signerName: signature?.signerName || null,
+    signatureId: signature?._id || null,
+    signedVersionId: signature?.documentVersionId || null,
   };
 };
 

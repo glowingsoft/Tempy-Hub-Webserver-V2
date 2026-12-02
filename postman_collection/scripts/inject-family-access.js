@@ -2271,7 +2271,7 @@ const lineOrgHeader = [{ key: "x-org-id", value: "{{organizationId}}" }];
 const lineHomeActivityKeys =
   '"leave", "shiftClaim", "supervisions", "familyPhotos", "tempyAgency", "teamRota", "ownShifts", "restrictedResidents"';
 const lineHomeDescription =
-  "Line Manager Team home (Figma). Line manager only; everyone else gets 403. No query. Name, photo, site and role come from login. today (direct reports): onShift, checkedIn, late, onSite. thisMonth (direct reports, calendar month): attendancePercent, onTimePercent, sicknessPercent, mostLate {staffId, name, lateDays} or null. activity cards: leave.pending, shiftClaim {pending, preview {staffId, name, startsAt, endsAt}|null}, supervisions {dueThisMonth, overdue, overdueName}, familyPhotos.pending (site), tempyAgency {openTonight, bids always null}, teamRota {windowDays: 14, daysToBook}, ownShifts {next {shiftId, startsAt, endsAt}|null, upcoming, hoursThisWeek, pendingLeave} (tap GET /app/shifts/my), restrictedResidents.count (site). See All is GET /app/team-live/activity.";
+  "Line Manager Team home (Figma). Line manager only; everyone else gets 403. No query. Name, photo, site and role come from login. today (direct reports): onShift, checkedIn, late, onSite. thisMonth (direct reports, calendar month): attendancePercent, onTimePercent, sicknessPercent, mostLate {staffId, name, lateDays} or null. activity cards: leave.pending, shiftClaim {pending, preview {staffId, name, startsAt, endsAt}|null}, supervisions {dueThisMonth, overdue, overdueName}, familyPhotos.pending (site), tempyAgency {openTonight, bids always null}, teamRota {windowDays: 14, daysToBook}, ownShifts {next {shiftId, startsAt, endsAt}|null, upcoming, hoursThisWeek, pendingLeave} (tap GET /app/line-home/own-shifts), restrictedResidents.count (site). See All is GET /app/team-live/activity.";
 const todayDescription =
   "My Team Today. Line manager only. Query: tab (onShift, checkedIn, late or sick; default onShift; 400 invalid_today_tab), page, limit. data is the active tab. Each row: staffId, name, photoUrl, jobTitle, startsAt, endsAt, clockInAt, lateMinutes, sickReportedAt, clockedIn. meta.counts is all four chips (unique people). meta.uncoveredNightShift is true when an open night shift (18:00+) has no staff (Request Agency Cover). Direct reports only.";
 const todayTests = [
@@ -2310,6 +2310,31 @@ const lineDashboardRequests = [
       "});",
     ],
     description: "Same payload as GET /app/line-home, org in the path. Line manager only.",
+  }),
+  req("my own shifts", "GET", ["app", "line-home", "own-shifts"], {
+    header: lineOrgHeader,
+    tests: [
+      'pm.test("My own shifts fetched", function () {',
+      "    pm.response.to.have.status(200);",
+      "    const data = pm.response.json().data;",
+      '    pm.expect(data).to.have.all.keys("nextShifts", "thisWeek", "holiday");',
+      '    pm.expect(data.nextShifts.items).to.be.an("array");',
+      '    pm.expect(data.thisWeek).to.include.keys("from", "to", "soFarHours", "wholeWeekHours", "soFarPercent", "wholeWeekPercent");',
+      '    pm.expect(data.holiday).to.include.keys("remainingDays", "entitlementDays", "label", "canRequestLeave");',
+      "});",
+    ],
+    description:
+      "Line manager My Own Shifts. Own roster only. nextShifts.items (upcoming scheduled days), thisWeek hours, annual holiday. Request leave is POST /app/leave-requests. No compliance scores.",
+  }),
+  req("my own shifts (admin)", "GET", ["admin", "organizations", "{{organizationId}}", "line-home", "own-shifts"], {
+    tests: [
+      'pm.test("My own shifts fetched", function () {',
+      "    pm.response.to.have.status(200);",
+      "    const data = pm.response.json().data;",
+      '    pm.expect(data).to.have.all.keys("nextShifts", "thisWeek", "holiday");',
+      "});",
+    ],
+    description: "Same payload as GET /app/line-home/own-shifts. Role: lineManager.",
   }),
   req("my team today", "GET", ["app", "line-home", "today"], {
     header: lineOrgHeader,

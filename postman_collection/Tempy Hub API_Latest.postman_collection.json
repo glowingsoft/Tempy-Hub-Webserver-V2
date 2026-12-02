@@ -8781,7 +8781,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url}}/app/team-live/rota?date=2026-08-18&view=day",
+                  "raw": "{{url}}/app/team-live/rota?date=2026-08-18&view=day&scope=managed",
                   "host": [
                     "{{url}}"
                   ],
@@ -8798,6 +8798,108 @@
                     {
                       "key": "view",
                       "value": "day"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "managed"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "team live rota my shifts",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/app/team-live/rota?date=2026-08-18&view=week&scope=personal",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "team-live",
+                    "rota"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-08-18"
+                    },
+                    {
+                      "key": "view",
+                      "value": "week"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "personal"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "team live rota by person",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/app/team-live/rota?date=2026-10-20&view=person&scope=managed",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "team-live",
+                    "rota"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-10-20"
+                    },
+                    {
+                      "key": "view",
+                      "value": "person"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "managed"
                     }
                   ]
                 }
@@ -9128,7 +9230,7 @@
                             }
                           ]
                         },
-                        "description": "My Family: residentName (and name) is the resident's name; members are the people linked to the resident, with name, photo, relationship, Next Of Kin badge, status and isYou. The next of kin also sees people who asked to join (status pending, canReview true); everyone else sees active members only. canRemove and canReview say which buttons to show. canManage is about the resident being viewed; isNextOfKinOfAnyFamily is true when you are next of kin for any resident you are linked to. Figma screen: My Family."
+                        "description": "My Family: the people linked to the resident, with name, photo, relationship, Next Of Kin badge, status and isYou. The next of kin also sees people who asked to join (status pending, canReview true); everyone else sees active members only. canRemove and canReview say which buttons to show. Figma screen: My Family."
                       },
                       "response": []
                     },
@@ -9377,7 +9479,7 @@
                             "join"
                           ]
                         },
-                        "description": "Send Join Request: body code and relationship (one of the values from relationship options). Creates a pending request for the next of kin or the home to approve. Errors: 400 invalid_relationship, 404/410/429 for the code, 409 join_request_pending (one at a time; the error's data.requestId is the pending request, which can be cancelled with cancel join request), 409 family_link_exists, 409 email_used_by_staff. Figma screen: Join A Family. Notification: New join request goes to the resident's next of kin and the site's site and line managers.",
+                        "description": "Send Join Request: body code and relationship (one of the values from relationship options). Creates a pending request for the next of kin or the home to approve. Errors: 400 invalid_relationship, 404/410/429 for the code, 409 join_request_pending (one at a time), 409 family_link_exists, 409 email_used_by_staff. Figma screen: Join A Family. Notification: New join request goes to the resident's next of kin and the site's site and line managers.",
                         "body": {
                           "mode": "raw",
                           "raw": "{\n  \"code\": \"{{familyCode}}\",\n  \"relationship\": \"grandson\"\n}",
@@ -9931,106 +10033,6 @@
               "description": "A family member's own uploads, from photo to approval.",
               "item": [
                 {
-                  "name": "new upload screen",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Screen fetched\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "    pm.expect(pm.response.json().data).to.include.keys(\"resident\", \"photoSharing\", \"nextGazette\", \"limits\");",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "GET",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/uploads/new?residentId={{residentId}}",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "uploads",
-                        "new"
-                      ],
-                      "query": [
-                        {
-                          "key": "residentId",
-                          "value": "{{residentId}}"
-                        }
-                      ]
-                    },
-                    "description": "Everything the New Upload screen shows, in one call: resident {residentId, residentName, residentPhotoUrl, homeName}, photoSharing (false: text only), nextGazette (same as next gazette, without the past list) and limits {maxMessageLength, maxPhotos, maxPhotoSizeMb, maxTotalSizeMb}. Family token."
-                  },
-                  "response": []
-                },
-                {
-                  "name": "send upload with photos",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Sent for approval\", function () {",
-                          "    pm.response.to.have.status(201);",
-                          "    pm.expect(pm.response.json().data).to.have.property(\"uploadId\");",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "POST",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/uploads",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "uploads"
-                      ]
-                    },
-                    "description": "Send For Approval in one call: form-data with residentId, message, includeInGazette (true or false), clientId (optional, stops a resend creating a second upload) and files (up to 10 images, 10 MB each, 50 MB together; choose them in Postman). A message, files or both. If the upload is refused, no photo is kept.",
-                    "body": {
-                      "mode": "formdata",
-                      "formdata": [
-                        {
-                          "key": "residentId",
-                          "value": "{{residentId}}",
-                          "type": "text"
-                        },
-                        {
-                          "key": "message",
-                          "value": "Lily scored twice at her first football match!",
-                          "type": "text"
-                        },
-                        {
-                          "key": "includeInGazette",
-                          "value": "true",
-                          "type": "text"
-                        },
-                        {
-                          "key": "files",
-                          "type": "file",
-                          "src": []
-                        }
-                      ]
-                    }
-                  },
-                  "response": []
-                },
-                {
                   "name": "upload photo",
                   "event": [
                     {
@@ -10332,7 +10334,7 @@
                     "method": "GET",
                     "header": [],
                     "url": {
-                      "raw": "{{url}}/app/family/gazettes/next?residentId={{residentId}}&page=1&limit=10",
+                      "raw": "{{url}}/app/family/gazettes/next?residentId={{residentId}}",
                       "host": [
                         "{{url}}"
                       ],
@@ -10346,18 +10348,10 @@
                         {
                           "key": "residentId",
                           "value": "{{residentId}}"
-                        },
-                        {
-                          "key": "page",
-                          "value": "1"
-                        },
-                        {
-                          "key": "limit",
-                          "value": "10"
                         }
                       ]
                     },
-                    "description": "The Gazette tab's top card: the gazette being collected now. Query: residentId (required). scheduled is false until the organization has saved a gazette schedule (then issue is null and there is nothing to show). Otherwise issue has number (No. 15), state (collecting, or notStarted before the first issue begins), periodStart, periodEnd, periodLabel (15 Oct – 28 Oct 2026) and closesAt (the Closes 28 Oct pill). messageCap is 30, messagesUsed is the 9 in '9 of 30 messages' (approved messages meant for the gazette; at most the cap), messagesSent is how many were sent in all, remaining, overflow (sent beyond the cap, which wait for the next gazette), isFull (the Gazette full screen) and percentFull for the progress bar. A message printed in an earlier gazette, or taken out by staff, does not count again. Also returns pastGazettes {items, meta}: a page of the printed gazettes, newest first, in the same shape as printed gazettes. Optional query: page, limit (they page pastGazettes only)."
+                    "description": "The Gazette tab's top card: the gazette being collected now. Query: residentId (required). scheduled is false until the organization has saved a gazette schedule (then issue is null and there is nothing to show). Otherwise issue has number (No. 15), state (collecting, or notStarted before the first issue begins), periodStart, periodEnd, periodLabel (15 Oct – 28 Oct 2026) and closesAt (the Closes 28 Oct pill). messageCap is 30, messagesUsed is the 9 in '9 of 30 messages' (approved messages meant for the gazette; at most the cap), messagesSent is how many were sent in all, remaining, overflow (sent beyond the cap, which wait for the next gazette), isFull (the Gazette full screen) and percentFull for the progress bar. A message printed in an earlier gazette, or taken out by staff, does not count again."
                   },
                   "response": []
                 },
@@ -10407,7 +10401,7 @@
                         }
                       ]
                     },
-                    "description": "Printed gazettes: the gazettes the home has printed for the resident, newest first. Query: residentId (required), page, limit. Each row has gazetteId, title (The Hughes Family Gazette), issueNumber (Gazette no. 14), periodLabel (1 Oct – 14 Oct 2026), messageCount, pageCount (the 6 pages), printedAt and givenAt (the 'Printed 15 Oct · given 15 Oct' line, with givenAt empty until the home records it) and latest, true on the newest one overall (the Latest pill and the card on the Gazette tab). Each row also has coverUrl (the gazette's cover photo, empty when it has none or the resident's photo sharing is off) and residentPhotoUrl (use it as the card picture when coverUrl is empty). Only printed gazettes are listed."
+                    "description": "Printed gazettes: the gazettes the home has printed for the resident, newest first. Query: residentId (required), page, limit. Each row has gazetteId, title (The Hughes Family Gazette), issueNumber (Gazette no. 14), periodLabel (1 Oct – 14 Oct 2026), messageCount, pageCount (the 6 pages), printedAt and givenAt (the 'Printed 15 Oct · given 15 Oct' line, with givenAt empty until the home records it) and latest, true on the newest one overall (the Latest pill and the card on the Gazette tab). Only printed gazettes are listed."
                   },
                   "response": []
                 },
@@ -10440,19 +10434,6 @@
                         "family",
                         "gazettes",
                         "{{gazetteId}}"
-                      ],
-                      "query": [
-                        {
-                          "key": "page",
-                          "value": "1",
-                          "disabled": true,
-                          "description": "Optional: send page or limit to page the long list"
-                        },
-                        {
-                          "key": "limit",
-                          "value": "10",
-                          "disabled": true
-                        }
                       ]
                     },
                     "description": "Read gazette: the printed gazette for the reader. gazetteId comes from printed gazettes. title, issueNumber, periodLabel (No. 14 · 1–14 Oct 2026), residentName (for Margaret), homeName, pageCount, printedAt and givenAt. cover is the best photo of the issue (the newest photo) with its message, headline, authorName and relationshipLabel, or null when there is no photo. messages are the family's messages oldest first: authorName, relationshipLabel (Daughter), message, photos and sentAt. life is Life at the home: title, text, photoUrl and postedAt. Photos are the blurred copy wherever one exists. Anything no longer allowed is left out on every read: a resident whose photo sharing is off has no photos, and a wall post that was removed is gone. 404 gazette_not_found for a gazette that is not printed, belongs to another resident, or is not yours."
@@ -10524,7 +10505,8 @@
                           "pm.test(\"Home fetched\", function () {",
                           "    pm.response.to.have.status(200);",
                           "    const data = pm.response.json().data;",
-                          "    pm.expect(data).to.include.keys(\"greeting\", \"homeName\", \"resident\", \"residents\", \"nextVisit\", \"visiting\", \"gazette\", \"unread\");",
+                          "    pm.expect(data).to.include.keys(\"greeting\", \"homeName\", \"resident\", \"residents\", \"nextVisit\", \"visiting\", \"gazette\", \"notices\", \"unread\");",
+                          "    pm.expect(data.notices).to.be.an(\"array\");",
                           "});"
                         ]
                       }
@@ -10549,28 +10531,10 @@
                           "value": "{{residentId}}",
                           "description": "The resident being viewed; the first one when left out",
                           "disabled": true
-                        },
-                        {
-                          "key": "tab",
-                          "value": "family",
-                          "description": "family (this resident's timeline) or wall (community wall). Leave out for the home without a feed",
-                          "disabled": true
-                        },
-                        {
-                          "key": "page",
-                          "value": "1",
-                          "description": "Feed page, used with tab",
-                          "disabled": true
-                        },
-                        {
-                          "key": "limit",
-                          "value": "10",
-                          "description": "Feed page size, used with tab",
-                          "disabled": true
                         }
                       ]
                     },
-                    "description": "The Home screen in one call. Optional query: residentId (the resident being viewed; the first one when left out; 400 invalid_resident_id, 404 resident_not_found for one that is not mine) and tab (family or wall; adds the feed; 400 invalid_home_tab). Returns greeting (Good morning, Sarah: by the time of day at the resident's home), homeName, resident (the one shown), residents (the header dropdown, with isActive), nextVisit (the Your Next Visit card, null when there is none), visiting {paused, reason, since}, gazette (the Gazette Due card: scheduled, issue, remaining), unread {notifications, messages} for the badges and handover (the pending next-of-kin handover, null when there is none). With tab it also returns feed {tab, items, meta}. On tab=wall the newest printed gazette is one of the items, as {type: gazette, gazetteId, issueNumber, title, printedAt} (the Discover Gazette card), placed among the posts by its printed date; posts have no type. meta counts posts only, so a page can hold one extra item. The pieces are the same as resident, visits/next and gazettes/next, so the app can still call those on their own. Family token."
+                    "description": "The Home Family tab in one call. Optional query: residentId (the resident being viewed; the first one when left out; 400 invalid_resident_id, 404 resident_not_found for one that is not mine). Returns greeting (Good morning, Sarah: by the time of day at the resident's home), homeName, resident (the one shown), residents (the header dropdown, with isActive), nextVisit (the Your Next Visit card, null when there is none), visiting {paused, reason, since}, gazette (the Gazette Due card: scheduled, issue, remaining), notices (banners: visitingPaused when the home has paused visiting; joinRequests, with a count, for a next of kin who has requests to review) and unread {notifications, messages} for the badges. The pieces are the same as resident, visits/next and gazettes/next, so the app can still call those on their own. Family token."
                   },
                   "response": []
                 }
@@ -11141,19 +11105,6 @@
                         "family",
                         "newsletters",
                         "{{newsletterId}}"
-                      ],
-                      "query": [
-                        {
-                          "key": "page",
-                          "value": "1",
-                          "disabled": true,
-                          "description": "Optional: send page or limit to page the long list"
-                        },
-                        {
-                          "key": "limit",
-                          "value": "10",
-                          "disabled": true
-                        }
                       ]
                     },
                     "description": "Newsletter screen: the whole issue for reading: title, homeName, periodLabel, issueNumber, sentAt, editedAt (the 'edited 1 Oct' line), the welcome note with signature, highlights (title, text, photoUrl, postedAt), coming up (date, time, title, description, category), notices, new residents, gallery and the footer. Only the sections the home switched on are returned. Posts removed, and residents whose photo sharing is now off, are left out on every read (BR-06). 404 newsletter_not_found for a draft, a scheduled one, one not sent into the app, or another home's. Send the family token; any of your linked homes works."
@@ -11268,7 +11219,7 @@
                         }
                       ]
                     },
-                    "description": "Home Family Tab, Community Wall: the home's published posts, pinned first then newest. Query: residentId (required, it picks the home), page, limit. Each post has homeName, authorName, message, photos, isPinned (the home's own pin, shown first), isPinnedByMe (whether you pinned it for yourself, see pin or unpin post (for me)), reactionCount, reactedByMe and taggedResidents (only residents you are linked to). Sets postId from the first post for the reaction requests."
+                    "description": "Home Family Tab, Community Wall: the home's published posts, pinned first then newest. Query: residentId (required, it picks the home), page, limit. Each post has homeName, authorName, message, photos, isPinned, reactionCount, reactedByMe and taggedResidents (only residents you are linked to). Sets postId from the first post for the reaction requests."
                   },
                   "response": []
                 },
@@ -11432,573 +11383,653 @@
                     }
                   },
                   "response": []
-                },
-                {
-                  "name": "pin or unpin post (for me)",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Pin saved\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "    pm.expect(pm.response.json().data).to.have.property(\"isPinnedByMe\");",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "PUT",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/wall/{{postId}}/pin",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "wall",
-                        "{{postId}}",
-                        "pin"
-                      ]
-                    },
-                    "description": "Pin a wall post for yourself only, like a bookmark. Body: pinned (true or false). It does not move the post for anyone else (the home's own pin is isPinned). Sending the same value twice changes nothing. Returns postId and isPinnedByMe. 404 for a removed post or one at a home you are not linked to.",
-                    "body": {
-                      "mode": "raw",
-                      "raw": "{\n  \"pinned\": true\n}",
-                      "options": {
-                        "raw": {
-                          "language": "json"
-                        }
-                      }
-                    }
-                  },
-                  "response": []
-                },
-                {
-                  "name": "my pinned posts",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Pinned posts listed\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "    pm.expect(pm.response.json().data).to.be.an(\"array\");",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "GET",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/wall/pinned?page=1&limit=10",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "wall",
-                        "pinned"
-                      ],
-                      "query": [
-                        {
-                          "key": "page",
-                          "value": "1"
-                        },
-                        {
-                          "key": "limit",
-                          "value": "10"
-                        }
-                      ]
-                    },
-                    "description": "My Pinned Posts: the posts you pinned for yourself, newest first, across every resident you are linked to (no residentId needed). Same post shape as the wall, with isPinnedByMe true. Query: page, limit."
-                  },
-                  "response": []
                 }
               ]
             },
             {
-              "name": "Profile & Settings",
-              "item": [
+              "name": "new upload screen",
+              "event": [
                 {
-                  "name": "my notification settings",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Settings fetched\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "    pm.expect(pm.response.json().data).to.include.keys(\"newGazette\", \"photoDecisions\", \"gazetteReminders\", \"visitChanges\", \"newsletters\", \"homeMessages\", \"alsoByEmail\", \"emergencyAlerts\");",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "GET",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/notification-preferences",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "notification-preferences"
-                      ]
-                    },
-                    "description": "Profile & Settings screen of the signed-in family member: profile {name, email, profileIcon (full image address)} and the toggles. Defaults: all on except newsletters and alsoByEmail. emergencyAlerts is always true. These are saved settings only: notifications are not yet filtered by them. Family token."
-                  },
-                  "response": []
-                },
-                {
-                  "name": "update notification settings",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Settings saved\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "    pm.expect(pm.response.json().data).to.include.keys(\"newGazette\", \"photoDecisions\", \"gazetteReminders\", \"visitChanges\", \"newsletters\", \"homeMessages\", \"alsoByEmail\", \"emergencyAlerts\");",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "PUT",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/notification-preferences",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "notification-preferences"
-                      ]
-                    },
-                    "description": "Send only the toggles to change: newGazette, photoDecisions, gazetteReminders, visitChanges, newsletters, homeMessages, alsoByEmail (true or false). Returns all settings. 400 emergency_alerts_always_on for emergencyAlerts false, 400 invalid_notification_preference for an unknown name or a non-boolean, 400 nothing_to_update for an empty body.",
-                    "body": {
-                      "mode": "raw",
-                      "raw": "{\n  \"newsletters\": true,\n  \"alsoByEmail\": false\n}",
-                      "options": {
-                        "raw": {
-                          "language": "json"
-                        }
-                      }
-                    }
-                  },
-                  "response": []
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Screen fetched\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    pm.expect(pm.response.json().data).to.include.keys(\"resident\", \"photoSharing\", \"nextGazette\", \"limits\");",
+                      "});"
+                    ]
+                  }
                 }
-              ]
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/uploads/new?residentId={{residentId}}",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "uploads",
+                    "new"
+                  ],
+                  "query": [
+                    {
+                      "key": "residentId",
+                      "value": "{{residentId}}"
+                    }
+                  ]
+                },
+                "description": "Everything the New Upload screen shows, in one call: resident {residentId, residentName, residentPhotoUrl, homeName}, photoSharing (false: text only), nextGazette (same as next gazette, without the past list) and limits {maxMessageLength, maxPhotos, maxPhotoSizeMb, maxTotalSizeMb}. Family token."
+              },
+              "response": []
             },
             {
-              "name": "Download My Data",
-              "item": [
+              "name": "send upload with photos",
+              "event": [
                 {
-                  "name": "my data request",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"State fetched\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "    pm.expect(pm.response.json().data.status).to.be.oneOf([\"notRequested\", \"preparing\", \"ready\"]);",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "GET",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/data-request",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "data-request"
-                      ]
-                    },
-                    "description": "Download My Data screen. Returns status (notRequested, preparing, ready), email, requestedAt, preparedAt, expiresAt, fileName, fileSize (bytes), passwordRequired and failed (the last request could not be prepared). Family token; no resident link needed."
-                  },
-                  "response": []
-                },
-                {
-                  "name": "request my data",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Request accepted\", function () {",
-                          "    pm.response.to.have.status(201);",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "POST",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/data-request",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "data-request"
-                      ]
-                    },
-                    "description": "Request My Data / Request A New Copy. The new file replaces the old one. It is built after the reply; the person is emailed and notified when it is ready, and it is kept for 7 days. 409 data_request_pending while one is being prepared."
-                  },
-                  "response": []
-                },
-                {
-                  "name": "download my data link",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Link issued\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "    pm.collectionVariables.set(\"dataDownloadUrl\", pm.response.json().data.url);",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "POST",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/data-request/download",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "data-request",
-                        "download"
-                      ]
-                    },
-                    "description": "Download button. Send password when passwordRequired is true. Returns url (works for 5 minutes), expiresAt, fileName and fileSize. 400 data_export_password_required, 403 data_export_wrong_password, 404 data_export_not_ready.",
-                    "body": {
-                      "mode": "raw",
-                      "raw": "{\n  \"password\": \"{{password}}\"\n}",
-                      "options": {
-                        "raw": {
-                          "language": "json"
-                        }
-                      }
-                    }
-                  },
-                  "response": []
-                },
-                {
-                  "name": "download my data file",
-                  "request": {
-                    "auth": {
-                      "type": "noauth"
-                    },
-                    "method": "GET",
-                    "header": [],
-                    "url": {
-                      "raw": "{{dataDownloadUrl}}",
-                      "host": [
-                        "{{dataDownloadUrl}}"
-                      ]
-                    },
-                    "description": "Opens the url from download my data link: the zip itself, no token header. 410 data_export_link_expired after 5 minutes, or once the file is replaced or expired. Use Send and Download."
-                  },
-                  "response": []
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Sent for approval\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "    pm.expect(pm.response.json().data).to.have.property(\"uploadId\");",
+                      "});"
+                    ]
+                  }
                 }
-              ]
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/uploads",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "uploads"
+                  ]
+                },
+                "description": "Send For Approval in one call: form-data with residentId, message, includeInGazette (true or false), clientId (optional, stops a resend creating a second upload) and files (up to 10 images, 10 MB each, 50 MB together; choose them in Postman). A message, files or both. If the upload is refused, no photo is kept.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "residentId",
+                      "value": "{{residentId}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "message",
+                      "value": "Lily scored twice at her first football match!",
+                      "type": "text"
+                    },
+                    {
+                      "key": "includeInGazette",
+                      "value": "true",
+                      "type": "text"
+                    },
+                    {
+                      "key": "files",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "response": []
             },
             {
-              "name": "Help & Contact",
-              "item": [
+              "name": "pin or unpin post (for me)",
+              "event": [
                 {
-                  "name": "help and contact",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Help fetched\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "    pm.expect(pm.response.json().data).to.include.keys(\"homeName\", \"contact\", \"faqs\");",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "GET",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/help?residentId={{residentId}}",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "help"
-                      ],
-                      "query": [
-                        {
-                          "key": "residentId",
-                          "value": "{{residentId}}"
-                        }
-                      ]
-                    },
-                    "description": "Help & Contact screen for the resident's home. Returns homeName, contact {name, email, phone, opensAt, closesAt} and faqs [{id, question, answer}]. Contact fields are empty until the home sets them; name defaults to '<home> Reception'. faqs are the admin's family questions, or four built-in ones until there are any. Family token."
-                  },
-                  "response": []
-                },
-                {
-                  "name": "report a problem with the app",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Report received\", function () {",
-                          "    pm.response.to.have.status(201);",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "POST",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/support",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "support"
-                      ]
-                    },
-                    "description": "Report A Problem With The App. All four fields are required; the app fills name and email from the profile. The existing support request, seen in the admin panel.",
-                    "body": {
-                      "mode": "raw",
-                      "raw": "{\n  \"name\": \"Sarah Hughes\",\n  \"email\": \"sarah@example.com\",\n  \"subject\": \"Problem with the family app\",\n  \"message\": \"My photos are not loading\"\n}",
-                      "options": {
-                        "raw": {
-                          "language": "json"
-                        }
-                      }
-                    }
-                  },
-                  "response": []
-                },
-                {
-                  "name": "set reception contact (owner or site manager)",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Reception saved\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "PATCH",
-                    "header": [
-                      {
-                        "key": "x-org-id",
-                        "value": "{{organizationId}}"
-                      }
-                    ],
-                    "url": {
-                      "raw": "{{url}}/admin/branches/{{branchId}}",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "admin",
-                        "branches",
-                        "{{branchId}}"
-                      ]
-                    },
-                    "description": "Staff token. Sets what families see on Help & Contact. Send only the fields to change inside reception: name, email, phone, opensAt, closesAt (HH:MM). An empty string clears a field. 400 invalid_reception_details.",
-                    "body": {
-                      "mode": "raw",
-                      "raw": "{\n  \"reception\": {\n    \"email\": \"reception@florencehouse.com\",\n    \"phone\": \"+44 20 7946 0000\",\n    \"opensAt\": \"08:00\",\n    \"closesAt\": \"20:00\"\n  }\n}",
-                      "options": {
-                        "raw": {
-                          "language": "json"
-                        }
-                      }
-                    }
-                  },
-                  "response": []
-                },
-                {
-                  "name": "add family question (platform admin)",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Question saved\", function () {",
-                          "    pm.response.to.have.status(201);",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "POST",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/admin/settings/faqs",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "admin",
-                        "settings",
-                        "faqs"
-                      ]
-                    },
-                    "description": "Platform admin token. audience family shows the question on the family Help & Contact screen. Once one family question exists, the four built-in questions are no longer shown.",
-                    "body": {
-                      "mode": "raw",
-                      "raw": "{\n  \"question\": \"Why hasn't my photo appeared?\",\n  \"answer\": \"The home checks every photo before it appears.\",\n  \"audience\": \"family\"\n}",
-                      "options": {
-                        "raw": {
-                          "language": "json"
-                        }
-                      }
-                    }
-                  },
-                  "response": []
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Pin saved\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    pm.expect(pm.response.json().data).to.have.property(\"isPinnedByMe\");",
+                      "});"
+                    ]
+                  }
                 }
-              ]
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/wall/{{postId}}/pin",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "wall",
+                    "{{postId}}",
+                    "pin"
+                  ]
+                },
+                "description": "Pin a wall post for yourself only, like a bookmark. Body: pinned (true or false). It does not move the post for anyone else (the home's own pin is isPinned). Sending the same value twice changes nothing. Returns postId and isPinnedByMe. 404 for a removed post or one at a home you are not linked to.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pinned\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
             },
             {
-              "name": "Messages From Home",
-              "item": [
+              "name": "my pinned posts",
+              "event": [
                 {
-                  "name": "messages list",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Messages listed\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "});",
-                          "const rows = pm.response.json().data;",
-                          "if (rows.length) { pm.collectionVariables.set(\"messageId\", rows[0].messageId); }"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "GET",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/messages?page=1&limit=10",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "messages"
-                      ],
-                      "query": [
-                        {
-                          "key": "page",
-                          "value": "1"
-                        },
-                        {
-                          "key": "limit",
-                          "value": "10"
-                        }
-                      ]
-                    },
-                    "description": "Messages screen: one row per message the home sent you, newest first. Each has messageId, subject (the first line when sent without one), preview, homeName, senderName, senderRole (job title, otherwise role), sentAt and isRead. meta has unread, receivesMessages (false when you are not a next of kin and nothing was sent to your family). The next of kin gets what the home sends them; every member gets messages sent to the whole family and canReply (always false). Family token."
-                  },
-                  "response": []
-                },
-                {
-                  "name": "message detail",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Message fetched\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "GET",
-                    "header": [],
-                    "url": {
-                      "raw": "{{url}}/app/family/messages/{{messageId}}",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "app",
-                        "family",
-                        "messages",
-                        "{{messageId}}"
-                      ]
-                    },
-                    "description": "One message; opening it marks it read. Returns subject, message, homeName, senderName, senderRole, to (the resident's family), residents [{residentId, residentName}] for Book A Visit, sentAt, isRead and canReply. 404 message_not_found for anyone else's. Attachments are not supported yet."
-                  },
-                  "response": []
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Pinned posts listed\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    pm.expect(pm.response.json().data).to.be.an(\"array\");",
+                      "});"
+                    ]
+                  }
                 }
-              ]
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/wall/pinned?page=1&limit=10",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "wall",
+                    "pinned"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "My Pinned Posts: the posts you pinned for yourself, newest first, across every resident you are linked to (no residentId needed). Same post shape as the wall, with isPinnedByMe true. Query: page, limit."
+              },
+              "response": []
+            },
+            {
+              "name": "my notification settings",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Settings fetched\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    pm.expect(pm.response.json().data).to.include.keys(\"newGazette\", \"photoDecisions\", \"gazetteReminders\", \"visitChanges\", \"newsletters\", \"homeMessages\", \"alsoByEmail\", \"emergencyAlerts\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/notification-preferences",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "notification-preferences"
+                  ]
+                },
+                "description": "Profile & Settings screen of the signed-in family member: profile {name, email, profileIcon (full image address)} and the toggles. Defaults: all on except newsletters and alsoByEmail. emergencyAlerts is always true. These are saved settings only: notifications are not yet filtered by them. Family token."
+              },
+              "response": []
+            },
+            {
+              "name": "update notification settings",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Settings saved\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    pm.expect(pm.response.json().data).to.include.keys(\"newGazette\", \"photoDecisions\", \"gazetteReminders\", \"visitChanges\", \"newsletters\", \"homeMessages\", \"alsoByEmail\", \"emergencyAlerts\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/notification-preferences",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "notification-preferences"
+                  ]
+                },
+                "description": "Send only the toggles to change: newGazette, photoDecisions, gazetteReminders, visitChanges, newsletters, homeMessages, alsoByEmail (true or false). Returns all settings. 400 emergency_alerts_always_on for emergencyAlerts false, 400 invalid_notification_preference for an unknown name or a non-boolean, 400 nothing_to_update for an empty body.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"newsletters\": true,\n  \"alsoByEmail\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "my data request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"State fetched\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    pm.expect(pm.response.json().data.status).to.be.oneOf([\"notRequested\", \"preparing\", \"ready\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/data-request",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "data-request"
+                  ]
+                },
+                "description": "Download My Data screen. Returns status (notRequested, preparing, ready), email, requestedAt, preparedAt, expiresAt, fileName, fileSize (bytes), passwordRequired and failed (the last request could not be prepared). Family token; no resident link needed."
+              },
+              "response": []
+            },
+            {
+              "name": "request my data",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Request accepted\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/data-request",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "data-request"
+                  ]
+                },
+                "description": "Request My Data / Request A New Copy. The new file replaces the old one. It is built after the reply; the person is emailed and notified when it is ready, and it is kept for 7 days. 409 data_request_pending while one is being prepared."
+              },
+              "response": []
+            },
+            {
+              "name": "download my data link",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Link issued\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    pm.collectionVariables.set(\"dataDownloadUrl\", pm.response.json().data.url);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/data-request/download",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "data-request",
+                    "download"
+                  ]
+                },
+                "description": "Download button. Send password when passwordRequired is true. Returns url (works for 5 minutes), expiresAt, fileName and fileSize. 400 data_export_password_required, 403 data_export_wrong_password, 404 data_export_not_ready.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "download my data file",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{dataDownloadUrl}}",
+                  "host": [
+                    "{{dataDownloadUrl}}"
+                  ]
+                },
+                "description": "Opens the url from download my data link: the zip itself, no token header. 410 data_export_link_expired after 5 minutes, or once the file is replaced or expired. Use Send and Download."
+              },
+              "response": []
+            },
+            {
+              "name": "help and contact",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Help fetched\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    pm.expect(pm.response.json().data).to.include.keys(\"homeName\", \"contact\", \"faqs\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/help?residentId={{residentId}}",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "help"
+                  ],
+                  "query": [
+                    {
+                      "key": "residentId",
+                      "value": "{{residentId}}"
+                    }
+                  ]
+                },
+                "description": "Help & Contact screen for the resident's home. Returns homeName, contact {name, email, phone, opensAt, closesAt} and faqs [{id, question, answer}]. Contact fields are empty until the home sets them; name defaults to '<home> Reception'. faqs are the admin's family questions, or four built-in ones until there are any. Family token."
+              },
+              "response": []
+            },
+            {
+              "name": "report a problem with the app",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Report received\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/support",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "support"
+                  ]
+                },
+                "description": "Report A Problem With The App. All four fields are required; the app fills name and email from the profile. The existing support request, seen in the admin panel.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Sarah Hughes\",\n  \"email\": \"sarah@example.com\",\n  \"subject\": \"Problem with the family app\",\n  \"message\": \"My photos are not loading\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "set reception contact (owner or site manager)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Reception saved\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/admin/branches/{{branchId}}",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "branches",
+                    "{{branchId}}"
+                  ]
+                },
+                "description": "Staff token. Sets what families see on Help & Contact. Send only the fields to change inside reception: name, email, phone, opensAt, closesAt (HH:MM). An empty string clears a field. 400 invalid_reception_details.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reception\": {\n    \"email\": \"reception@florencehouse.com\",\n    \"phone\": \"+44 20 7946 0000\",\n    \"opensAt\": \"08:00\",\n    \"closesAt\": \"20:00\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "add family question (platform admin)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Question saved\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/admin/settings/faqs",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "settings",
+                    "faqs"
+                  ]
+                },
+                "description": "Platform admin token. audience family shows the question on the family Help & Contact screen. Once one family question exists, the four built-in questions are no longer shown.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"question\": \"Why hasn't my photo appeared?\",\n  \"answer\": \"The home checks every photo before it appears.\",\n  \"audience\": \"family\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "messages list",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Messages listed\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "const rows = pm.response.json().data;",
+                      "if (rows.length) { pm.collectionVariables.set(\"messageId\", rows[0].messageId); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/messages?page=1&limit=10",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "messages"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Messages screen: one row per message the home sent you, newest first. Each has messageId, subject (the first line when sent without one), preview, homeName, senderName, senderRole (job title, otherwise role), sentAt and isRead. meta has unread, receivesMessages (false when you are not a next of kin and nothing was sent to your family). The next of kin gets what the home sends them; every member gets messages sent to the whole family and canReply (always false). Family token."
+              },
+              "response": []
+            },
+            {
+              "name": "message detail",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Message fetched\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/app/family/messages/{{messageId}}",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "family",
+                    "messages",
+                    "{{messageId}}"
+                  ]
+                },
+                "description": "One message; opening it marks it read. Returns subject, message, homeName, senderName, senderRole, to (the resident's family), residents [{residentId, residentName}] for Book A Visit, sentAt, isRead and canReply. 404 message_not_found for anyone else's. Attachments are not supported yet."
+              },
+              "response": []
             }
           ]
         },
@@ -12278,7 +12309,7 @@
                 "description": "PUT with body {\"action\":\"pause\",\"branchId\":\"...\",\"reason\":\"...\"}. The Pause Visiting button: stops new requests at once, cancels every visit still to come at the site, withdraws the kiosk codes issued for them and notifies the families affected. cancelled is how many visits were cancelled. Sending it again cancels nothing more. branchId is needed for an owner; a site or line manager uses their own site. reason is optional (up to 200 characters) and is shown to the families. Needs the Family Engagement module (404 when it is off) and the matching permission: familyEngagement.view to read, .manage to change, .approve to decide join requests. Owners and super admins always have them; a site or line manager needs them granted.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"action\": \"pause\",\n  \"branchId\": \"{{branchId}}\"\n}",
+                  "raw": "{\n  \"action\": \"pause\",\n  \"branchId\": \"{{branchId}}\",\n  \"reason\": \"Visiting is paused while we deal with a flu outbreak\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -14645,6 +14676,41 @@
                   ]
                 },
                 "description": "Reject button. reason is required (400 reason_required without it). Notifies the author. Needs family.approve."
+              },
+              "response": []
+            },
+            {
+              "name": "my own shifts",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/app/line-home/own-shifts",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "line-home",
+                    "own-shifts"
+                  ]
+                }
               },
               "response": []
             }
@@ -28254,6 +28320,48 @@
                 }
               },
               "response": []
+            },
+            {
+              "name": "team live rota by person (admin)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/admin/organizations/{{organizationId}}/team-live/rota?date=2026-10-20&view=person",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "organizations",
+                    "{{organizationId}}",
+                    "team-live",
+                    "rota"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-10-20"
+                    },
+                    {
+                      "key": "view",
+                      "value": "person"
+                    }
+                  ]
+                }
+              },
+              "response": []
             }
           ]
         },
@@ -36065,6 +36173,38 @@
                 }
               },
               "response": []
+            },
+            {
+              "name": "my own shifts",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"OK\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/admin/organizations/{{organizationId}}/line-home/own-shifts",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "organizations",
+                    "{{organizationId}}",
+                    "line-home",
+                    "own-shifts"
+                  ]
+                }
+              },
+              "response": []
             }
           ]
         },
@@ -36162,7 +36302,7 @@
                     "line-home"
                   ]
                 },
-                "description": "Line Manager Team home (Figma). Line manager only; everyone else gets 403. No query. Name, photo, site and role come from login. today (direct reports): onShift, checkedIn, late, onSite. thisMonth (direct reports, calendar month): attendancePercent, onTimePercent, sicknessPercent, mostLate {staffId, name, lateDays} or null. activity cards: leave.pending, shiftClaim {pending, preview {staffId, name, startsAt, endsAt}|null}, supervisions {dueThisMonth, overdue, overdueName}, familyPhotos.pending (site), tempyAgency {openTonight, bids always null}, teamRota {windowDays: 14, daysToBook}, ownShifts {next {shiftId, startsAt, endsAt}|null, upcoming, hoursThisWeek, pendingLeave} (tap GET /app/shifts/my), restrictedResidents.count (site). See All is GET /app/team-live/activity."
+                "description": "Line Manager Team home (Figma). Line manager only; everyone else gets 403. No query. Name, photo, site and role come from login. today (direct reports): onShift, checkedIn, late, onSite. thisMonth (direct reports, calendar month): attendancePercent, onTimePercent, sicknessPercent, mostLate {staffId, name, lateDays} or null. activity cards: leave.pending, shiftClaim {pending, preview {staffId, name, startsAt, endsAt}|null}, supervisions {dueThisMonth, overdue, overdueName}, familyPhotos.pending (site), tempyAgency {openTonight, bids always null}, teamRota {windowDays: 14, daysToBook}, ownShifts {next {shiftId, startsAt, endsAt}|null, upcoming, hoursThisWeek, pendingLeave} (tap GET /app/line-home/own-shifts), restrictedResidents.count (site). See All is GET /app/team-live/activity."
               },
               "response": []
             },
@@ -36200,6 +36340,86 @@
                   ]
                 },
                 "description": "Same payload as GET /app/line-home, org in the path. Line manager only."
+              },
+              "response": []
+            },
+            {
+              "name": "my own shifts",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"My own shifts fetched\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    const data = pm.response.json().data;",
+                      "    pm.expect(data).to.have.all.keys(\"nextShifts\", \"thisWeek\", \"holiday\");",
+                      "    pm.expect(data.nextShifts.items).to.be.an(\"array\");",
+                      "    pm.expect(data.thisWeek).to.include.keys(\"from\", \"to\", \"soFarHours\", \"wholeWeekHours\", \"soFarPercent\", \"wholeWeekPercent\");",
+                      "    pm.expect(data.holiday).to.include.keys(\"remainingDays\", \"entitlementDays\", \"label\", \"canRequestLeave\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/app/line-home/own-shifts",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "line-home",
+                    "own-shifts"
+                  ]
+                },
+                "description": "Line manager My Own Shifts. Own roster only. nextShifts.items (upcoming scheduled days), thisWeek hours, annual holiday. Request leave is POST /app/leave-requests. No compliance scores."
+              },
+              "response": []
+            },
+            {
+              "name": "my own shifts (admin)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"My own shifts fetched\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    const data = pm.response.json().data;",
+                      "    pm.expect(data).to.have.all.keys(\"nextShifts\", \"thisWeek\", \"holiday\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/admin/organizations/{{organizationId}}/line-home/own-shifts",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "organizations",
+                    "{{organizationId}}",
+                    "line-home",
+                    "own-shifts"
+                  ]
+                },
+                "description": "Same payload as GET /app/line-home/own-shifts. Role: lineManager."
               },
               "response": []
             },
@@ -36491,7 +36711,7 @@
                       "pm.test(\"Team rota fetched\", function () {",
                       "    pm.response.to.have.status(200);",
                       "    const data = pm.response.json().data;",
-                      "    pm.expect(data).to.include.keys(\"view\", \"from\", \"to\", \"items\");",
+                      "    pm.expect(data).to.include.keys(\"view\", \"scope\", \"from\", \"to\", \"items\");",
                       "    pm.expect(data.items).to.be.an(\"array\");",
                       "});"
                     ]
@@ -36507,7 +36727,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url}}/app/team-live/rota?date=2026-10-20&view=day",
+                  "raw": "{{url}}/app/team-live/rota?date=2026-10-20&view=day&scope=managed",
                   "host": [
                     "{{url}}"
                   ],
@@ -36524,10 +36744,110 @@
                     {
                       "key": "view",
                       "value": "day"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "managed"
                     }
                   ]
                 },
-                "description": "Team Rota Day/Week list. Line manager. Query: date (YYYY-MM-DD), view (day or week; 400 invalid_view), departmentId (My team filter). Assigned shifts only: staffName, department, startsAt, endsAt, clockInAt, chip (late, sick or null). Open/Book/Agency is GET /app/shifts/open. Totals 9 shifts / 72h are not on this payload."
+                "description": "Team Rota Day/Week. Query: date, view (day|week|person), scope (personal=my shifts, managed=my team; default managed for LM; 400 invalid_rota_scope). departmentId only with managed."
+              },
+              "response": []
+            },
+            {
+              "name": "team live rota by person",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Team rota by person fetched\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    const data = pm.response.json().data;",
+                      "    pm.expect(data).to.include.keys(\"view\", \"scope\", \"from\", \"to\", \"people\", \"overContracted\");",
+                      "    pm.expect(data.view).to.eql(\"person\");",
+                      "    pm.expect(data.people).to.be.an(\"array\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/app/team-live/rota?date=2026-10-20&view=person&scope=managed",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "team-live",
+                    "rota"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-10-20"
+                    },
+                    {
+                      "key": "view",
+                      "value": "person"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "managed"
+                    }
+                  ]
+                },
+                "description": "Team Rota By Person tab. Same route as Day/Week. Query: date (ISO week of that date), view=person, departmentId. Each people[] row: staffId, name, photoUrl, scheduledHours, contractedHours, overContracted. overContracted[] drives the footer (e.g. Sam is over contracted hours). Bar fill = scheduledHours / contractedHours."
+              },
+              "response": []
+            },
+            {
+              "name": "team live rota my shifts",
+              "event": [],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-org-id",
+                    "value": "{{organizationId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url}}/app/team-live/rota?date=2026-10-20&view=week&scope=personal",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "app",
+                    "team-live",
+                    "rota"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-10-20"
+                    },
+                    {
+                      "key": "view",
+                      "value": "week"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "personal"
+                    }
+                  ]
+                },
+                "description": "My own shifts. Same route; scope=personal. people[] is one row when view=person."
               },
               "response": []
             },
@@ -36538,7 +36858,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url}}/admin/organizations/{{organizationId}}/team-live/rota?date=2026-10-20&view=day",
+                  "raw": "{{url}}/admin/organizations/{{organizationId}}/team-live/rota?date=2026-10-20&view=day&scope=managed",
                   "host": [
                     "{{url}}"
                   ],
@@ -36557,6 +36877,10 @@
                     {
                       "key": "view",
                       "value": "day"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "managed"
                     }
                   ]
                 },
@@ -36600,65 +36924,6 @@
                 "description": "The line manager dashboard in one call. Line manager only, and always their own site; everyone else gets 403. No query. Attendance figures cover the last 7 days (ending today, London time) at the line manager's site. summary (the cards): shiftsLogged (attendance records of those 7 days), onTime, late, attendanceRate (the same figure as Team Attendance: on time plus late against on time, late, sick and absence), familyUploadsWaiting (pending family uploads), wallPostsThisWeek (published wall posts, Monday onwards) and messagesSent (messages sent from the site this week, a message to many families counts once). teamAttendance (the Team attendance chart): one entry per day for the last 7 days, oldest first, {date, onTime, late}."
               },
               "response": []
-            },
-            {
-              "name": "Documents",
-              "item": [
-                {
-                  "name": "list documents (line manager)",
-                  "event": [
-                    {
-                      "listen": "test",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.test(\"Documents fetched\", function () {",
-                          "    pm.response.to.have.status(200);",
-                          "    pm.expect(pm.response.json().data).to.be.an(\"array\");",
-                          "});"
-                        ]
-                      }
-                    }
-                  ],
-                  "request": {
-                    "method": "GET",
-                    "header": [
-                      {
-                        "key": "x-org-id",
-                        "value": "{{organizationId}}"
-                      },
-                      {
-                        "key": "Authorization",
-                        "value": "Bearer {{token}}"
-                      }
-                    ],
-                    "url": {
-                      "raw": "{{url}}/admin/organizations/{{organizationId}}/documents?page=1&limit=10",
-                      "host": [
-                        "{{url}}"
-                      ],
-                      "path": [
-                        "admin",
-                        "organizations",
-                        "{{organizationId}}",
-                        "documents"
-                      ],
-                      "query": [
-                        {
-                          "key": "page",
-                          "value": "1"
-                        },
-                        {
-                          "key": "limit",
-                          "value": "10"
-                        }
-                      ]
-                    },
-                    "description": "Documents list for the line manager (Documents & e-sign module, documentsEsign.view). Optional filters: branchId, keyword, categoryId, audience, scope, requiresSignature."
-                  },
-                  "response": []
-                }
-              ]
             }
           ]
         },
@@ -37097,6 +37362,466 @@
               "response": []
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Today APIs - 26 Nov 2026",
+      "description": "APIs created or changed for line managers on 26 Nov 2026. Use a line manager token and x-org-id.",
+      "item": [
+        {
+          "name": "team compliance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Team compliance fetched\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.scores).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-org-id",
+                "value": "{{organizationId}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/app/compliance/team?page=1&limit=10",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "app",
+                "compliance",
+                "team"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "tab",
+                  "value": "supervision",
+                  "description": "supervision | appraisal | competency | training. Leave out for all 4.",
+                  "disabled": true
+                },
+                {
+                  "key": "jobTitleId",
+                  "value": "",
+                  "description": "Dropdown 'Role: ...' (job title). Not with staffId.",
+                  "disabled": true
+                },
+                {
+                  "key": "staffId",
+                  "value": "",
+                  "description": "Dropdown: one person. Not with jobTitleId.",
+                  "disabled": true
+                },
+                {
+                  "key": "branchId",
+                  "value": "",
+                  "description": "Owner / super admin only (required for them).",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Team Compliance screen (Supervision / Appraisal / Competency / Training tabs). Line manager: direct reports on own site. Site manager: own site. Owner: pass branchId. Returns scores, byDepartment, byItem (competency & training), staff rows with percent + level (green >= 90, amber >= 70, red, notDue). filters (roles + staff for the dropdown) only on page 1."
+          },
+          "response": []
+        },
+        {
+          "name": "team compliance export",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Export links returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data.csv.url).to.be.a(\"string\");",
+                  "    pm.expect(data.pdf.url).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-org-id",
+                "value": "{{organizationId}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/app/compliance/team/export",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "app",
+                "compliance",
+                "team",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "tab",
+                  "value": "supervision",
+                  "description": "supervision | appraisal | competency | training. Leave out for all 4.",
+                  "disabled": true
+                },
+                {
+                  "key": "jobTitleId",
+                  "value": "",
+                  "description": "Dropdown 'Role: ...' (job title). Not with staffId.",
+                  "disabled": true
+                },
+                {
+                  "key": "staffId",
+                  "value": "",
+                  "description": "Dropdown: one person. Not with jobTitleId.",
+                  "disabled": true
+                },
+                {
+                  "key": "branchId",
+                  "value": "",
+                  "description": "Owner / super admin only (required for them).",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Export CSV + PDF for the same tab and filter (all tabs when tab is left out). Returns short-lived download links."
+          },
+          "response": []
+        },
+        {
+          "name": "site compliance (line manager)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Site compliance fetched\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-org-id",
+                "value": "{{organizationId}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/app/site-live/compliance?page=1&limit=10",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "app",
+                "site-live",
+                "compliance"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Site compliance (supervision by department and staff). For a line manager it covers their direct reports on their own site."
+          },
+          "response": []
+        },
+        {
+          "name": "site compliance export (line manager)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Export links returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-org-id",
+                "value": "{{organizationId}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/app/site-live/compliance/export?format=url",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "app",
+                "site-live",
+                "compliance",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "url"
+                }
+              ]
+            },
+            "description": "CSV + PDF download links for site compliance. Line manager: their direct reports only."
+          },
+          "response": []
+        },
+        {
+          "name": "fire drills (line manager)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Fire drills fetched\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-org-id",
+                "value": "{{organizationId}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/app/evacuations?page=1&limit=10",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "app",
+                "evacuations"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Fire Drills screen: tracker (progress), history and active evacuation. Line manager: own site only, needs fireDrillEvacuation.view. Starting or logging a drill is still site manager and above."
+          },
+          "response": []
+        },
+        {
+          "name": "log a drill (line manager)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Drill logged\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-org-id",
+                "value": "{{organizationId}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"day\",\n  \"startedAt\": \"2026-10-20T12:00:00Z\",\n  \"durationSeconds\": 3,\n  \"area\": \"Whole home\",\n  \"participants\": 9,\n  \"issues\": [\n    \"Door 3 slow to close\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{url}}/app/evacuations/log",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "app",
+                "evacuations",
+                "log"
+              ]
+            },
+            "description": "Log a Drill screen. kind: day | night | compartment | falseAlarm. startedAt (not in the future), durationSeconds required. Optional: area, cause, notes, residentsMoved, participants, issues[]. Send evacuationEventId (of an ended drill) instead to add details to it. Line manager: own site only, needs fireDrillEvacuation.manage."
+          },
+          "response": []
+        },
+        {
+          "name": "drill in progress - my team (line manager)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Team roll call fetched\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-org-id",
+                "value": "{{organizationId}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/app/evacuations/{{evacuationEventId}}/team?page=1&limit=20",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "app",
+                "evacuations",
+                "{{evacuationEventId}}",
+                "team"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Drill in progress: the line manager team (direct reports + supervisees, active, own site) for one evacuation. Row: staffId, name, photoUrl, department, onSite (on the roll call when the drill started), status (safe | unknown | missing | offSite), markedAt, markedBy. meta.summary: { safe, onSite, total }. Get evacuationEventId from GET /app/evacuations/active. Needs fireDrillEvacuation.view."
+          },
+          "response": []
+        },
+        {
+          "name": "drill in progress - mark safe (line manager)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Marked safe\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-org-id",
+                "value": "{{organizationId}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/app/evacuations/{{evacuationEventId}}/team/{{staffId}}/safe",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "app",
+                "evacuations",
+                "{{evacuationEventId}}",
+                "team",
+                "{{staffId}}",
+                "safe"
+              ]
+            },
+            "description": "Mark safe on behalf of a team member. Active drills only (409 otherwise); member must be on the team (403 not_direct_report). Pressing again changes nothing. Updates the same roll call the site manager sees. Needs fireDrillEvacuation.manage."
+          },
+          "response": []
         }
       ]
     },

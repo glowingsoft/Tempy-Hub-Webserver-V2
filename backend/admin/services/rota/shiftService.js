@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const moment = require("moment-timezone");
 const { notifyStaff, whenOf } = require("../staff/staffNotify");
+const { NotificationTypes } = require("@models/Notifications");
 const { Shift } = require("@models/Shift");
 const { ShiftClaim } = require("@models/ShiftClaim");
 const { AttendanceDay } = require("@models/AttendanceDay");
@@ -367,6 +368,19 @@ const assertNoStaffOverlap = async (shift) => {
   if (clash) throw new AppError("shift_overlaps_existing", 409);
 };
 
+const notifyShiftAssigned = ({ staffId, subjectId, shift }) => {
+  if (!staffId || !shift) return Promise.resolve();
+  return notifyStaff({
+    staffId,
+    subjectId,
+    type: NotificationTypes.SHIFT_ASSIGNED,
+    objectId: shift._id,
+    objectType: "shift",
+    title: "You have been booked on a shift",
+    body: `You have been assigned the shift on ${whenOf(shift.startsAt)}.`,
+  });
+};
+
 const applyShiftTimes = async (shift, { startsAt, endsAt, attendance }) => {
   const { timezone, maxShiftHours } = await loadBranchRota(shift.branchId);
   const startLocked = attendance && startsAt !== undefined && !sameInstant(startsAt, shift.startsAt);
@@ -535,6 +549,13 @@ const createShift = async ({
   });
 
   const [withDetails] = await attachShiftDetails([shift.toObject()]);
+  if (staffId) {
+    await notifyShiftAssigned({
+      staffId,
+      subjectId: actor._id,
+      shift,
+    });
+  }
   return withDetails;
 };
 
@@ -666,6 +687,8 @@ const updateShift = async ({
   const shift = await Shift.findOne({ _id: shiftId, organizationId });
   if (!shift) throw new AppError("shift_not_found", 404);
 
+  const previousStaffId = shift.staffId ? String(shift.staffId) : "";
+
   const standing = await actorStanding(actor, organizationId);
   assertMayManageStaff(standing, shift.branchId);
 
@@ -724,6 +747,14 @@ const updateShift = async ({
 
   await assertNoStaffOverlap(shift);
   await shift.save();
+  const assignedId = shift.staffId ? String(shift.staffId) : "";
+  if (assignedId && assignedId !== previousStaffId) {
+    await notifyShiftAssigned({
+      staffId: shift.staffId,
+      subjectId: actor._id,
+      shift,
+    });
+  }
   const [withDetails] = await attachShiftDetails([shift.toObject()]);
   return withDetails;
 };
@@ -1179,7 +1210,7 @@ const approveClaim = async ({
   await notifyStaff({
     staffId: claim.staffId,
     subjectId: actor._id,
-    type: "shiftClaimUpdate",
+    type: NotificationTypes.SHIFT_CLAIM_UPDATE,
     objectId: claim._id,
     objectType: "shiftClaim",
     title: "Shift claim approved",
@@ -1230,7 +1261,7 @@ const rejectClaim = async ({
   await notifyStaff({
     staffId: claim.staffId,
     subjectId: actor._id,
-    type: "shiftClaimUpdate",
+    type: NotificationTypes.SHIFT_CLAIM_UPDATE,
     objectId: claim._id,
     objectType: "shiftClaim",
     title: "Shift claim rejected",

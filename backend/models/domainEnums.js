@@ -491,6 +491,13 @@ const RequirementAssignmentSource = {
   MANUAL: "manual",
 };
 
+/** Staff-uploaded competency/training evidence. Valid only after accept. */
+const EvidenceRequestStatus = {
+  PENDING: "pending",
+  ACCEPTED: "accepted",
+  REJECTED: "rejected",
+};
+
 /** Derived from dates. Never stored on the assignment. */
 const RequirementCellStatus = {
   VALID: "valid",
@@ -654,6 +661,7 @@ module.exports = {
   ComplianceRecordStatus,
   RequirementType,
   RequirementAssignmentSource,
+  EvidenceRequestStatus,
   RequirementCellStatus,
   ComplianceMeetingStatus,
   AppraisalKind,

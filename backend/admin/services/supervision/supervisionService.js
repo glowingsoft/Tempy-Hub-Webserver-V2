@@ -17,6 +17,7 @@ const {
   assertMaySuperviseStaff,
   resolveScopedSuperviseeIds,
   scopeStaffIdForActor,
+  duplicateKey,
 } = require("../staff/staffAccess");
 const { DEFAULT_TZ, inZone, supervisionStanding } = require("./supervisionSchedule");
 const { updateStaffComplianceSettings } = require("../staff/complianceSettings");
@@ -88,6 +89,81 @@ const datesForViewer = (row, timezone) => ({
     signedOffAt: formatAt(point.signedOffAt, timezone),
   })),
 });
+
+const monthInCycle = (startDate, timezone) => {
+  if (!startDate) return null;
+  const start = inZone(startDate, timezone).startOf("day");
+  const today = inZone(null, timezone).startOf("day");
+  const months = Math.max(0, today.diff(start, "months"));
+  return (months % 12) + 1;
+};
+
+const cadenceOf = (staff, standing, timezone) => ({
+  monthInCycle: monthInCycle(staff.startDate, timezone),
+  completedThisCycle: standing.completedThisCycle,
+  expectedThisCycle: standing.expectedThisCycle,
+  intervalMonths: standing.intervalMonths,
+  nextDueAt: formatAt(standing.nextDueAt, timezone),
+});
+
+const attachCadence = async ({ rows, organizationId, timezone }) => {
+  if (!rows.length) return rows;
+  const staffIds = [
+    ...new Set(rows.map((row) => String(row.staffId || "")).filter(Boolean)),
+  ];
+  if (!staffIds.length) return rows.map((row) => ({ ...row, cadence: null }));
+
+  const orgOid = toObjectId(organizationId, "invalid_organization_id");
+  const [defaultInterval, staffRows, meetings] = await Promise.all([
+    orgInterval(organizationId),
+    StaffProfile.find({ _id: { $in: staffIds }, organizationId: orgOid })
+      .select("startDate supervisionIntervalMonths")
+      .lean(),
+    SupervisionRecord.find({
+      organizationId: orgOid,
+      staffId: { $in: staffIds },
+      status: { $ne: ComplianceMeetingStatus.CANCELLED },
+    })
+      .select("staffId status completedAt scheduledAt")
+      .lean(),
+  ]);
+
+  const staffById = new Map(staffRows.map((row) => [String(row._id), row]));
+  const meetingsByStaff = new Map();
+  for (const meeting of meetings) {
+    const key = String(meeting.staffId);
+    const list = meetingsByStaff.get(key);
+    if (list) list.push(meeting);
+    else meetingsByStaff.set(key, [meeting]);
+  }
+
+  const cadenceByStaff = new Map();
+  for (const id of staffIds) {
+    const staff = staffById.get(id);
+    if (!staff) {
+      cadenceByStaff.set(id, null);
+      continue;
+    }
+    cadenceByStaff.set(
+      id,
+      cadenceOf(
+        staff,
+        supervisionStanding({
+          startDate: staff.startDate,
+          intervalMonths: staff.supervisionIntervalMonths || defaultInterval,
+          meetings: meetingsByStaff.get(id) || [],
+          timezone,
+        }),
+        timezone
+      )
+    );
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    cadence: cadenceByStaff.get(String(row.staffId)) || null,
+  }));
+};
 
 const orgInterval = async (organizationId) => {
   const organization = await Organization.findById(organizationId)
@@ -466,8 +542,13 @@ const listTeamSupervision = async ({
     extraFacets: statusCountFacets(countMatch),
   });
 
+  const listed = data.map((row) => datesForViewer(row, tz));
   return {
-    data: data.map((row) => datesForViewer(row, tz)),
+    data: await attachCadence({
+      rows: listed,
+      organizationId,
+      timezone: tz,
+    }),
     meta: { ...meta, counts: statusCountsFromFacet(result), timezone: tz },
   };
 };
@@ -569,31 +650,46 @@ const createSupervision = async ({
     throw new AppError("supervision_schedule_required", 400);
   }
 
+  if (meetingStatus === ComplianceMeetingStatus.SCHEDULED) {
+    const open = await SupervisionRecord.exists({
+      organizationId: staff.organizationId,
+      staffId: staff._id,
+      status: ComplianceMeetingStatus.SCHEDULED,
+    });
+    if (open) throw new AppError("supervision_already_scheduled", 409);
+  }
+
   const [timezone, conductor] = await Promise.all([
     timezoneFor(staff.branchId),
     actorConductor({ actor, organizationId }),
   ]);
 
-  const record = await SupervisionRecord.create({
-    organizationId,
-    staffId: staff._id,
-    branchId: staff.branchId,
-    scheduledAt: scheduledAt ? atZone(scheduledAt, timezone) : null,
-    locationLabel: locationLabel || "",
-    completedAt:
-      meetingStatus === ComplianceMeetingStatus.COMPLETED
-        ? completedAt
-          ? atZone(completedAt, timezone)
-          : moment.tz(timezone).toDate()
-        : null,
-    conductedByStaffId: conductor.conductedByStaffId,
-    conductedByUserId: conductor.conductedByUserId,
-    topics: textList(topics),
-    notes: notes || "",
-    actionPoints: actionPointsFrom(actionPoints),
-    file: fileFrom(file),
-    status: meetingStatus,
-  });
+  let record;
+  try {
+    record = await SupervisionRecord.create({
+      organizationId,
+      staffId: staff._id,
+      branchId: staff.branchId,
+      scheduledAt: scheduledAt ? atZone(scheduledAt, timezone) : null,
+      locationLabel: locationLabel || "",
+      completedAt:
+        meetingStatus === ComplianceMeetingStatus.COMPLETED
+          ? completedAt
+            ? atZone(completedAt, timezone)
+            : moment.tz(timezone).toDate()
+          : null,
+      conductedByStaffId: conductor.conductedByStaffId,
+      conductedByUserId: conductor.conductedByUserId,
+      topics: textList(topics),
+      notes: notes || "",
+      actionPoints: actionPointsFrom(actionPoints),
+      file: fileFrom(file),
+      status: meetingStatus,
+    });
+  } catch (error) {
+    if (duplicateKey(error)) throw new AppError("supervision_already_scheduled", 409);
+    throw error;
+  }
 
   if (record.scheduledAt && meetingStatus === ComplianceMeetingStatus.SCHEDULED) {
     await notifyStaff({

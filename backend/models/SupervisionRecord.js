@@ -72,6 +72,14 @@ const supervisionRecordSchema = new mongoose.Schema(
 
 supervisionRecordSchema.index({ organizationId: 1, staffId: 1, completedAt: -1 });
 supervisionRecordSchema.index({ organizationId: 1, branchId: 1, status: 1 });
+supervisionRecordSchema.index(
+  { organizationId: 1, staffId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: ComplianceMeetingStatus.SCHEDULED },
+    name: "org_staff_open_scheduled_supervision",
+  }
+);
 
 const SupervisionRecord =
   mongoose.models.SupervisionRecord ||

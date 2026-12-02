@@ -17,6 +17,7 @@ const { AppraisalRecord } = require("@models/AppraisalRecord");
 const { Requirement } = require("@models/Requirement");
 const { RequirementAssignment } = require("@models/RequirementAssignment");
 const { RequirementRecord } = require("@models/RequirementRecord");
+const { RequirementEvidenceRequest } = require("@models/RequirementEvidenceRequest");
 const { Document } = require("@models/Document");
 const { DocumentSignature } = require("@models/DocumentSignature");
 const { AppError } = require("@services/_errors/AppError");
@@ -42,6 +43,7 @@ const {
   PresenceStatus,
   RequirementCellStatus,
   RequirementType,
+  EvidenceRequestStatus,
   ComplianceMeetingStatus,
   AppraisalKind,
   LeaveType,
@@ -472,7 +474,7 @@ const getStaffOverview = async ({
   const docsOn = moduleOn(organization, ModuleSlug.DOCUMENTS_ESIGN);
   const attendanceOn = moduleOn(organization, ModuleSlug.SIGN_IN_ATTENDANCE);
 
-  const [workedHours, holiday, scores, unsigned, supervisions, appraisals, assignments] =
+  const [workedHours, holiday, scores, unsigned, supervisions, appraisals, assignments, pendingEvidence] =
     await Promise.all([
       attendanceOn ? weekHours({ staffId: staff._id, timezone, now }) : null,
       leaveOn ? holidayOf({ staff, organization }) : null,
@@ -487,6 +489,14 @@ const getStaffOverview = async ({
       meetingsOf(SupervisionRecord, orgOid, staff._id),
       meetingsOf(AppraisalRecord, orgOid, staff._id),
       assignmentRows(orgOid, staff._id),
+      RequirementEvidenceRequest.find({
+        organizationId: orgOid,
+        staffId: staff._id,
+        status: EvidenceRequestStatus.PENDING,
+      })
+        .select("assignmentId requirementId submittedAt")
+        .sort({ submittedAt: -1 })
+        .lean(),
     ]);
 
   const intervals = effectiveIntervals(staff, organization.settings || {});
@@ -553,7 +563,17 @@ const getStaffOverview = async ({
       training: scoreAssignments(assignments, RequirementType.TRAINING, amberDays),
     },
     competencies: {
-      pendingEvidence: [],
+      pendingEvidence: pendingEvidence.map((row) => {
+        const assignment = assignments.find(
+          (item) => String(item._id) === String(row.assignmentId)
+        );
+        return {
+          evidenceRequestId: row._id,
+          assignmentId: row.assignmentId,
+          name: assignment?.requirement?.name || "",
+          submittedAt: row.submittedAt,
+        };
+      }),
       items: competencyItems(assignments, amberDays),
     },
     supervision: {

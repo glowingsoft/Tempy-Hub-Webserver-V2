@@ -46,6 +46,7 @@ const peepRecordController = require("../controllers/peepRecordController");
 const kioskWidgetController = require("../controllers/kioskWidgetController");
 const documentController = require("../controllers/documentController");
 const requirementController = require("../controllers/requirementController");
+const evidenceRequestController = require("../controllers/evidenceRequestController");
 const familyOrganizationRoutes = require("./familyOrganizationRoutes");
 const {
   ROTA_VIEW,
@@ -495,6 +496,30 @@ scoped.get(
   requireRoles([...TEAM_APPROVER_ROLES, MembershipRole.STAFF]),
   requireModule(ModuleSlug.COMPETENCY_SUPERVISION_APPRAISAL),
   requirementController.listTrainingRecords,
+);
+scoped.get(
+  "/evidence-requests",
+  requireRoles(TEAM_APPROVER_ROLES),
+  requireModule(ModuleSlug.COMPETENCY_SUPERVISION_APPRAISAL),
+  evidenceRequestController.listEvidenceRequests,
+);
+scoped.get(
+  "/evidence-requests/:evidenceRequestId",
+  requireRoles(TEAM_APPROVER_ROLES),
+  requireModule(ModuleSlug.COMPETENCY_SUPERVISION_APPRAISAL),
+  evidenceRequestController.getEvidenceRequest,
+);
+scoped.post(
+  "/evidence-requests/:evidenceRequestId/accept",
+  requireRoles(TEAM_APPROVER_ROLES),
+  requireModule(ModuleSlug.COMPETENCY_SUPERVISION_APPRAISAL),
+  evidenceRequestController.acceptEvidence,
+);
+scoped.post(
+  "/evidence-requests/:evidenceRequestId/send-back",
+  requireRoles(TEAM_APPROVER_ROLES),
+  requireModule(ModuleSlug.COMPETENCY_SUPERVISION_APPRAISAL),
+  evidenceRequestController.sendBackEvidence,
 );
 
 scoped.post(

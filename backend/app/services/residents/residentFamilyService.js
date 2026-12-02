@@ -1,17 +1,12 @@
 const { Resident } = require("@models/Resident");
-const {
-  hasSharedPhotos,
-  sharedPhotoMatch,
-} = require("@utils/photoSharing");
+const { hasSharedPhotos } = require("@utils/photoSharing");
 const { Organization } = require("@models/Organization");
 const { User } = require("@models/UserModel");
 const { FamilyMember } = require("@models/FamilyMember");
-const { FamilyUpload } = require("@models/FamilyUpload");
 const { FamilyGazetteItem } = require("@models/FamilyGazetteItem");
 const { FamilyGazetteIssue } = require("@models/FamilyGazetteIssue");
 const {
   FamilyMemberStatus,
-  FamilyUploadStatus,
   FamilyGazetteItemStatus,
 } = require("@models/domainEnums");
 const { AppError } = require("@services/_errors/AppError");
@@ -23,6 +18,7 @@ const {
 const {
   isFamilyModuleActive,
 } = require("@appServices/family/familyAccessService");
+const { countNewPhotos } = require("./residentPhotoQuery");
 
 const loadSharing = async (residentId) => {
   const [resident] = await Resident.aggregate([
@@ -98,30 +94,6 @@ const latestPrintedGazette = async ({ residentId, organizationId }) => {
   return gazette || null;
 };
 
-const countNewPhotos = async ({ residentId, organizationId, sharing }) => {
-  const seenAt = sharing.photosSeenAt;
-  const [result] = await FamilyUpload.aggregate([
-    {
-      $match: {
-        residentId: toObjectId(residentId),
-        organizationId: toObjectId(organizationId),
-        status: FamilyUploadStatus.APPROVED,
-        $and: [
-          sharedPhotoMatch(sharing, "decidedAt"),
-          seenAt ? { decidedAt: { $gt: seenAt } } : {},
-        ],
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        count: { $sum: { $size: { $ifNull: ["$mediaIds", []] } } },
-      },
-    },
-  ]);
-  return result?.count || 0;
-};
-
 const getFamilyScreen = async ({ resident }) => {
   const sharing = await loadSharing(resident.residentId);
   const familyActive = isFamilyModuleActive(sharing.organization);
@@ -154,4 +126,4 @@ const getFamilyScreen = async ({ resident }) => {
   };
 };
 
-module.exports = { countNewPhotos, getFamilyScreen, loadSharing, latestPrintedGazette };
+module.exports = { getFamilyScreen, loadSharing, latestPrintedGazette };

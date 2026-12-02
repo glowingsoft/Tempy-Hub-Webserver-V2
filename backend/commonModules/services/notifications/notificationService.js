@@ -1,8 +1,5 @@
 const moment = require("moment-timezone");
-const {
-  NotificationExp,
-  NotificationTypes,
-} = require("@models/Notifications");
+const { NotificationExp, NotificationTypes } = require("@models/Notifications");
 const { generateMeta } = require("@utils/responseUtil");
 const { AppError } = require("@services/_errors/AppError");
 const { getFullImageUrl } = require("@utils/imageHelper");
@@ -74,11 +71,15 @@ const getNotifications = async ({ receiverId, page, limit, timezone }) => {
   };
 };
 
+/** Same count as getNotifications' meta.unread, for home-screen badges. */
+const countUnread = (receiverId) =>
+  NotificationExp.countDocuments({ ...inboxMatch(receiverId), isRead: false });
+
 const readNotification = async ({ notificationId, receiverId }) => {
   const notification = await NotificationExp.findOneAndUpdate(
     { _id: notificationId, receiverId },
     { isRead: true },
-    { new: true }
+    { new: true },
   );
 
   if (!notification) {
@@ -102,6 +103,7 @@ const readAllNotifications = async ({ receiverId }) => {
 
 module.exports = {
   getNotifications,
+  countUnread,
   readNotification,
   readAllNotifications,
 };

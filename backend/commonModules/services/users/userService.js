@@ -418,6 +418,7 @@ const withResidentHome = async (payload, userId) => {
   if (!home) return payload;
   payload.organizationName = home.organizationName || null;
   payload.branchName = home.branchName || null;
+  payload.roomNumber = home.roomNumber || null;
   payload.familyContact = await findNextOfKinName(home.residentId);
   return payload;
 };

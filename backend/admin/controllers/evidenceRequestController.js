@@ -50,39 +50,22 @@ const getEvidenceRequest = async (req, res) => {
   }
 };
 
-const acceptEvidence = async (req, res) => {
+const reviewEvidence = async (req, res) => {
   if (!validateParams(req, res, { objectIdFields: ["evidenceRequestId"] })) return;
   try {
-    const data = await evidenceRequestService.acceptEvidence({
+    const decision = String(req.body?.decision || "").trim();
+    const data = await evidenceRequestService.reviewEvidence({
       actor: req.user,
       organizationId: req.orgId,
       evidenceRequestId: req.params.evidenceRequestId,
-      completedAt: req.body?.completedAt,
-    });
-    return sendResponse({
-      res,
-      statusCode: 200,
-      translationKey: "evidence_accepted",
-      data,
-    });
-  } catch (error) {
-    return handleServiceError(res, error, "some_thing_went_wrong");
-  }
-};
-
-const sendBackEvidence = async (req, res) => {
-  if (!validateParams(req, res, { objectIdFields: ["evidenceRequestId"] })) return;
-  try {
-    const data = await evidenceRequestService.sendBackEvidence({
-      actor: req.user,
-      organizationId: req.orgId,
-      evidenceRequestId: req.params.evidenceRequestId,
+      decision,
       notes: req.body?.notes,
     });
     return sendResponse({
       res,
       statusCode: 200,
-      translationKey: "evidence_sent_back",
+      translationKey:
+        decision === "sendBack" ? "evidence_sent_back" : "evidence_accepted",
       data,
     });
   } catch (error) {
@@ -93,6 +76,5 @@ const sendBackEvidence = async (req, res) => {
 module.exports = {
   listEvidenceRequests,
   getEvidenceRequest,
-  acceptEvidence,
-  sendBackEvidence,
+  reviewEvidence,
 };

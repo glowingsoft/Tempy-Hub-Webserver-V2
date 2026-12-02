@@ -510,16 +510,10 @@ scoped.get(
   evidenceRequestController.getEvidenceRequest,
 );
 scoped.post(
-  "/evidence-requests/:evidenceRequestId/accept",
+  "/evidence-requests/:evidenceRequestId/review",
   requireRoles(TEAM_APPROVER_ROLES),
   requireModule(ModuleSlug.COMPETENCY_SUPERVISION_APPRAISAL),
-  evidenceRequestController.acceptEvidence,
-);
-scoped.post(
-  "/evidence-requests/:evidenceRequestId/send-back",
-  requireRoles(TEAM_APPROVER_ROLES),
-  requireModule(ModuleSlug.COMPETENCY_SUPERVISION_APPRAISAL),
-  evidenceRequestController.sendBackEvidence,
+  evidenceRequestController.reviewEvidence,
 );
 
 scoped.post(

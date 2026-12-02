@@ -295,6 +295,18 @@ const assertCanViewDocument = (doc, standing) => {
   }
 };
 
+/** Line managers may delete only files they uploaded, on their own site. */
+const assertMayDeleteDocument = (doc, standing, actor) => {
+  assertCanViewDocument(doc, standing);
+  if (standing.role === MembershipRole.LINE_MANAGER) {
+    if (!doc.ownerUserId || String(doc.ownerUserId) !== String(actor._id)) {
+      throw new AppError("insufficient_role", 403);
+    }
+    return;
+  }
+  assertMayManageStaff(standing, doc.branchId || standing.branchId);
+};
+
 const loadShaped = async (match) => {
   const [row] = await Document.aggregate([
     { $match: match },
@@ -542,8 +554,7 @@ const deleteDocument = async ({ actor, organizationId, documentId }) => {
     organizationId,
   });
   if (!doc) throw new AppError("document_not_found", 404);
-  assertCanViewDocument(doc, standing);
-  assertMayManageStaff(standing, doc.branchId || standing.branchId);
+  assertMayDeleteDocument(doc, standing, actor);
 
   const session = await mongoose.startSession();
   session.startTransaction();

@@ -852,6 +852,7 @@
   "invalid_evidence_request_id": "Evidence request id is not valid",
   "invalid_evidence_status": "Status must be pending, accepted, rejected, or all",
   "evidence_request_not_pending": "Only pending evidence can be accepted or sent back",
+  "invalid_evidence_decision": "Decision must be accept or sendBack",
   "evidence_submitted": "Evidence submitted for review",
   "evidence_accepted": "Evidence accepted",
   "evidence_sent_back": "Evidence sent back",

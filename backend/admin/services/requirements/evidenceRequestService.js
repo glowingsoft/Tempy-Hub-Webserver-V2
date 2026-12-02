@@ -303,12 +303,7 @@ const loadReviewRequest = async ({ actor, organizationId, evidenceRequestId }) =
 
 const getEvidenceRequest = async (params) => shapeRequest(await loadReviewRequest(params));
 
-const acceptEvidence = async ({
-  actor,
-  organizationId,
-  evidenceRequestId,
-  completedAt,
-}) => {
+const acceptEvidence = async ({ actor, organizationId, evidenceRequestId }) => {
   const row = await loadReviewRequest({ actor, organizationId, evidenceRequestId });
   if (row.status !== EvidenceRequestStatus.PENDING) {
     throw new AppError("evidence_request_not_pending", 400);
@@ -317,7 +312,7 @@ const acceptEvidence = async ({
     actor,
     organizationId,
     assignmentId: row.assignmentId,
-    completedAt: completedAt || row.submittedAt,
+    completedAt: row.submittedAt,
     notes: row.notes,
     documents: row.documents,
   });
@@ -365,11 +360,29 @@ const sendBackEvidence = async ({
   });
 };
 
+const REVIEW_DECISIONS = new Set(["accept", "sendBack"]);
+
+const reviewEvidence = async ({
+  actor,
+  organizationId,
+  evidenceRequestId,
+  decision,
+  notes,
+}) => {
+  const value = String(decision || "").trim();
+  if (!REVIEW_DECISIONS.has(value)) {
+    throw new AppError("invalid_evidence_decision", 400);
+  }
+  if (value === "accept") {
+    return acceptEvidence({ actor, organizationId, evidenceRequestId });
+  }
+  return sendBackEvidence({ actor, organizationId, evidenceRequestId, notes });
+};
+
 module.exports = {
   submitEvidence,
   getMyEvidence,
   listEvidenceRequests,
   getEvidenceRequest,
-  acceptEvidence,
-  sendBackEvidence,
+  reviewEvidence,
 };

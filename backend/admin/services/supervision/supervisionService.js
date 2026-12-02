@@ -60,12 +60,29 @@ const formatAt = (value, timezone) => {
   return parsed.isValid() ? parsed.format() : null;
 };
 
+const sessionStateOf = (row, timezone) => {
+  if (row.status === ComplianceMeetingStatus.COMPLETED) {
+    return "completed";
+  }
+  if (row.status === ComplianceMeetingStatus.CANCELLED) {
+    return "cancelled";
+  }
+  if (row.status !== ComplianceMeetingStatus.SCHEDULED) {
+    return row.status || "planned";
+  }
+  if (!row.scheduledAt) return "planned";
+  const at = inZone(row.scheduledAt, timezone);
+  if (!at.isValid()) return "planned";
+  return at.isBefore(inZone(null, timezone)) ? "overdue" : "planned";
+};
+
 const datesForViewer = (row, timezone) => ({
   ...row,
   scheduledAt: formatAt(row.scheduledAt, timezone),
   completedAt: formatAt(row.completedAt, timezone),
   createdAt: formatAt(row.createdAt, timezone),
   updatedAt: formatAt(row.updatedAt, timezone),
+  sessionState: sessionStateOf(row, timezone),
   actionPoints: (row.actionPoints || []).map((point) => ({
     ...point,
     signedOffAt: formatAt(point.signedOffAt, timezone),

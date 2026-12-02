@@ -31,6 +31,7 @@ const {
 } = require("@adminServices/supervision/supervisionSchedule");
 const { effectiveIntervals } = require("@adminServices/appraisal/cycle");
 const { cellFromDates } = require("@adminServices/requirements/requirementDates");
+const { shapeFiles } = require("@adminServices/requirements/evidenceRequestService");
 const { signerMatch } = require("@adminServices/documents/documentSigners");
 const {
   entitlementYearFromDate,
@@ -494,7 +495,7 @@ const getStaffOverview = async ({
         staffId: staff._id,
         status: EvidenceRequestStatus.PENDING,
       })
-        .select("assignmentId requirementId submittedAt")
+        .select("assignmentId requirementId submittedAt notes documents")
         .sort({ submittedAt: -1 })
         .lean(),
     ]);
@@ -526,6 +527,9 @@ const getStaffOverview = async ({
   const photoUrl = staff.photoUrl || staff.profileIcon || "";
   const name = staff.name || "";
   const cycleMonth = monthInCycle(staff.startDate, timezone, now);
+  const nameByAssignment = new Map(
+    assignments.map((item) => [String(item._id), item.requirement?.name || ""]),
+  );
 
   return {
     staff: {
@@ -563,21 +567,23 @@ const getStaffOverview = async ({
       training: scoreAssignments(assignments, RequirementType.TRAINING, amberDays),
     },
     competencies: {
-      pendingEvidence: pendingEvidence.map((row) => {
-        const assignment = assignments.find(
-          (item) => String(item._id) === String(row.assignmentId)
-        );
-        return {
-          evidenceRequestId: row._id,
-          assignmentId: row.assignmentId,
-          name: assignment?.requirement?.name || "",
-          submittedAt: row.submittedAt,
-        };
-      }),
+      pendingEvidence: pendingEvidence.map((row) => ({
+        evidenceRequestId: row._id,
+        assignmentId: row.assignmentId,
+        requirementId: row.requirementId,
+        name: nameByAssignment.get(String(row.assignmentId)) || "",
+        notes: row.notes || "",
+        submittedAt: row.submittedAt,
+        documents: shapeFiles(row.documents),
+      })),
       items: competencyItems(assignments, amberDays),
     },
     supervision: {
       ...supervisionScore,
+      scheduledSupervisionId:
+        supervisions.find(
+          (meeting) => meeting.status === ComplianceMeetingStatus.SCHEDULED,
+        )?._id || null,
       overdueSince: overdueSinceOf({ staff, standing: supervision, timezone }),
       monthInCycle: cycleMonth,
       proRated: cycleMonth != null && cycleMonth < 12,

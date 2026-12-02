@@ -59,8 +59,13 @@ const uploadFiles = async (files) => {
   );
 };
 
-const publicUrl = (key) =>
-  `https://${getBucket()}.s3.${process.env.AWS_S3_REGION}.amazonaws.com/${encodeURIComponent(key)}`;
+const publicUrl = (key) => {
+  const encoded = String(key)
+    .split("/")
+    .map((part) => encodeURIComponent(part))
+    .join("/");
+  return `https://${getBucket()}.s3.${process.env.AWS_S3_REGION}.amazonaws.com/${encoded}`;
+};
 
 const putObject = async ({ key, body, contentType }) => {
   await getClient().send(

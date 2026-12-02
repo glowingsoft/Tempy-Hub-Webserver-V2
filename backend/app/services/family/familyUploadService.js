@@ -47,7 +47,7 @@ const assertRoomForPhotos = async ({ userId, count }) => {
 
 const storePhoto = async ({ userId, image }) => {
   const { key, url } = await uploadAwsService.putObject({
-    key: `family/${userId}/${randomUUID()}.jpg`,
+    key: `${randomUUID()}.jpg`,
     body: image.buffer,
     contentType: image.mimeType,
   });

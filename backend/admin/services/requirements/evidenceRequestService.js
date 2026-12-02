@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const { Requirement } = require("@models/Requirement");
 const { RequirementAssignment } = require("@models/RequirementAssignment");
 const { RequirementEvidenceRequest } = require("@models/RequirementEvidenceRequest");
+const { RequirementRecord } = require("@models/RequirementRecord");
 const { StaffProfile } = require("@models/StaffProfile");
 const { User } = require("@models/UserModel");
 const { AppError } = require("@services/_errors/AppError");
@@ -11,7 +12,9 @@ const { toPublicImageUrl } = require("@utils/imageHelper");
 const {
   EvidenceRequestStatus,
   StaffProfileStatus,
+  RequirementCellStatus,
 } = require("@models/domainEnums");
+const { cellFromDates } = require("@adminServices/requirements/requirementDates");
 const {
   actorStanding,
   resolveScopedSuperviseeIds,
@@ -171,6 +174,22 @@ const submitEvidence = async ({
   if (!requirement.staffEvidenceAllowed) {
     throw new AppError("staff_evidence_not_allowed", 403);
   }
+
+  const latest = await RequirementRecord.findOne({
+    assignmentId: assignment._id,
+  })
+    .sort({ completedAt: -1 })
+    .select("completedAt expiresAt")
+    .lean();
+  const cell = cellFromDates({
+    assignment,
+    latest,
+    requirement,
+  });
+  if (latest && cell.status === RequirementCellStatus.VALID) {
+    throw new AppError("evidence_already_accepted", 409);
+  }
+
   const files = filesFrom(documents);
   if (requirement.evidenceRequired && !files.length) {
     throw new AppError("document_file_required", 400);
@@ -385,4 +404,5 @@ module.exports = {
   listEvidenceRequests,
   getEvidenceRequest,
   reviewEvidence,
+  shapeFiles,
 };

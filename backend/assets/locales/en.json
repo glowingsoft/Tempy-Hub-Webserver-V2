@@ -848,6 +848,7 @@
   "requirement_record_created_successfully": "Record saved successfully",
   "staff_evidence_not_allowed": "This competency does not allow staff to upload evidence",
   "evidence_already_pending": "Evidence is already waiting for review on this assignment",
+  "evidence_already_accepted": "This evidence is already accepted. You can upload again when it is due for renewal",
   "evidence_request_not_found": "Evidence request not found",
   "invalid_evidence_request_id": "Evidence request id is not valid",
   "invalid_evidence_status": "Status must be pending, accepted, rejected, or all",

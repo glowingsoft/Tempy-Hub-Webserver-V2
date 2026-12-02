@@ -349,7 +349,7 @@ const saveBlurredCopies = async ({ upload, areas }) => {
     const original = await uploadAwsService.getObject(media.storageKey);
     const blurred = await blurAreas(original, rectangles);
     const { key, url } = await uploadAwsService.putObject({
-      key: `family/blurred/${randomUUID()}.jpg`,
+      key: `${randomUUID()}.jpg`,
       body: blurred.buffer,
       contentType: blurred.mimeType,
     });

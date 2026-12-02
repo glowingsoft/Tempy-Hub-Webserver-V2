@@ -4,6 +4,8 @@ const mongoose = require("mongoose");
 const { Resident } = require("@models/Resident");
 const { Branch } = require("@models/Branch");
 const { PeepRecord } = require("@models/PeepRecord");
+const { FamilyMember } = require("@models/FamilyMember");
+const { User } = require("@models/UserModel");
 const { paginateWithFacet, keywordOr, facetCount } = require("@utils/paginate");
 const { AppError } = require("@services/_errors/AppError");
 const { FamilyVisit } = require("@models/FamilyVisit");
@@ -13,6 +15,7 @@ const {
   AdmissionStatus,
   CareLevel,
   ResidentDischargeReason,
+  FamilyMemberStatus,
   FamilyVisitStatus,
   InvitationStatus,
 } = require("@models/domainEnums");
@@ -281,17 +284,86 @@ const listResidents = async ({
   };
 };
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const formatShortDate = (value) => {
+  if (!value || Number.isNaN(new Date(value).getTime())) return "";
+  const date = new Date(value);
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+};
+
+const familyDetail = async (resident) => {
+  const [facet] = await FamilyMember.aggregate([
+    {
+      $match: {
+        residentId: resident._id,
+        status: FamilyMemberStatus.ACTIVE,
+      },
+    },
+    {
+      $facet: {
+        count: [{ $count: "n" }],
+        kin: [
+          { $match: { isNextOfKin: true } },
+          {
+            $lookup: {
+              from: User.collection.name,
+              localField: "userId",
+              foreignField: "_id",
+              as: "user",
+            },
+          },
+          { $limit: 1 },
+        ],
+      },
+    },
+  ]);
+  const agreed = Boolean(resident.photographyConsent);
+  const agreedAt = agreed ? resident.photographyConsentCheckedAt ?? null : null;
+  const kinUser = facet?.kin?.[0]?.user?.[0];
+
+  return {
+    photoSharing: {
+      agreed,
+      agreedAt,
+      label: agreed
+        ? `Agreed ${formatShortDate(agreedAt)}`.trim()
+        : "Not agreed",
+    },
+    nextOfKinName: kinUser?.name || "",
+    memberCount: facet?.count?.[0]?.n || 0,
+    visitingPassword: {
+      required: Boolean(resident.visitorPasscodeRequired),
+      setAt: resident.visitorPasscodeSetAt ?? null,
+    },
+  };
+};
+
 const getResident = async ({ actor, organizationId, residentId }) => {
   const { resident } = await requireResidentInOrg({
     actor,
     organizationId,
     residentId,
   });
-  const branch = await Branch.findById(resident.branchId)
-    .select("_id name code")
-    .lean();
-  const withPeep = await attachPeep(resident);
-  return { ...withPeep, branch: branchSummary(branch) };
+  const [branch, withPeep, family] = await Promise.all([
+    Branch.findById(resident.branchId).select("_id name code").lean(),
+    attachPeep(resident),
+    familyDetail(resident),
+  ]);
+  return { ...withPeep, branch: branchSummary(branch), family };
 };
 
 const applyPasscodeFields = async (payload, visitorPasscode) => {

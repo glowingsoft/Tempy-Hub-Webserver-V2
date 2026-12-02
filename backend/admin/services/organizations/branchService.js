@@ -613,6 +613,7 @@ const getBranch = async ({ branchId, organizationId }) => {
   if (!branch) throw new AppError("branch_not_found", 404);
   return {
     ...branch,
+    carerCallPhone: branch.carerCallPhone || "",
     settings: buildSettings(branch.settings),
   };
 };

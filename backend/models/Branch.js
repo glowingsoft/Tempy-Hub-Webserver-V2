@@ -14,7 +14,13 @@ const branchSchema = new mongoose.Schema(
     /** Case- and spacing-insensitive form of `name`; see the unique index below. */
     nameKey: { type: String, default: undefined },
     /** Owner-entered site code: exactly 6 letters and numbers, unique. */
-    code: { type: String, required: true, trim: true, unique: true, uppercase: true },
+    code: {
+      type: String,
+      required: true,
+      trim: true,
+      unique: true,
+      uppercase: true,
+    },
     address: { type: mongoose.Schema.Types.Mixed, default: null },
     timezone: { type: String, default: "Europe/London" },
     status: {
@@ -31,6 +37,7 @@ const branchSchema = new mongoose.Schema(
       opensAt: String,
       closesAt: String,
     },
+    carerCallPhone: { type: String, default: "" },
     settings: {
       enableBreaks: { type: Boolean, default: false },
       lateGraceMinutes: { type: Number, default: 5, min: 0 },
@@ -83,7 +90,7 @@ const branchSchema = new mongoose.Schema(
       index: true,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 branchSchema.pre("save", function setNameKey(next) {
@@ -99,7 +106,7 @@ branchSchema.index({ organizationId: 1, code: 1 }, { unique: true });
  */
 branchSchema.index(
   { organizationId: 1, nameKey: 1 },
-  { unique: true, partialFilterExpression: { nameKey: { $type: "string" } } }
+  { unique: true, partialFilterExpression: { nameKey: { $type: "string" } } },
 );
 
 const Branch = mongoose.models.Branch || mongoose.model("Branch", branchSchema);

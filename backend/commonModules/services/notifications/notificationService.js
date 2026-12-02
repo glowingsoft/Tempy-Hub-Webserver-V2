@@ -71,7 +71,6 @@ const getNotifications = async ({ receiverId, page, limit, timezone }) => {
   };
 };
 
-/** Same count as getNotifications' meta.unread, for home-screen badges. */
 const countUnread = (receiverId) =>
   NotificationExp.countDocuments({ ...inboxMatch(receiverId), isRead: false });
 

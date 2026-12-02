@@ -5,9 +5,6 @@ const { FamilyMedia } = require("@models/FamilyMedia");
 const { FamilyUploadStatus, FamilyPostStatus } = require("@models/domainEnums");
 const { toObjectId } = require("@appServices/family/familyPipeline");
 
-// The resident's Photos screen and its "new photos" badges (home, family
-// screens) both build on photoStages, so the count always matches the list.
-
 const PhotoTab = { ALL: "all", FAMILY: "family", HOME: "home" };
 
 const textOf = (field) => ({ $ifNull: [field, ""] });
@@ -56,7 +53,6 @@ const homePhotoStages = ({ residentId, organizationId }) => [
   },
 ];
 
-/** One row per visible photo: family uploads + home posts tagging the resident. */
 const photoStages = ({ scope, sharing, tab, since = null }) => [
   ...familyPhotoStages(scope),
   {
@@ -80,7 +76,6 @@ const photoStages = ({ scope, sharing, tab, since = null }) => [
   { $unwind: "$media" },
 ];
 
-/** Photos on the "All" tab shared since the resident last opened Photos. */
 const countNewPhotos = async ({ residentId, organizationId, sharing }) => {
   const scope = {
     residentId: toObjectId(residentId),

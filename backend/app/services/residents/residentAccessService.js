@@ -44,6 +44,7 @@ const findResidentAccount = async (userId) => {
         organizationName: { $ifNull: ["$organization.name", ""] },
         branchId: 1,
         branchName: { $ifNull: ["$branch.name", ""] },
+        carerCallPhone: { $ifNull: ["$branch.carerCallPhone", ""] },
       },
     },
   ]);

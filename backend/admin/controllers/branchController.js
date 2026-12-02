@@ -18,6 +18,7 @@ const createBranch = async (req, res) => {
       address: req.body.address,
       timezone: req.body.timezone,
       assemblyPoint: req.body.assemblyPoint,
+      carerCallPhone: req.body.carerCallPhone,
       settings: req.body.settings,
       manager: req.body.manager,
     });
@@ -86,6 +87,7 @@ const updateBranch = async (req, res) => {
       timezone: req.body.timezone,
       assemblyPoint: req.body.assemblyPoint,
       reception: req.body.reception,
+      carerCallPhone: req.body.carerCallPhone,
       settings: req.body.settings,
       emergencyPin: req.body.emergencyPin,
       status: req.body.status,

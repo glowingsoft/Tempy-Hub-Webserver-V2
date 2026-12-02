@@ -16900,7 +16900,7 @@
                     "home"
                   ]
                 },
-                "description": "Resident app Home tab in one call. Run Login Resident first. Returns resident { name, photoUrl, homeName }, status { isOut, label, destination, since, expectedReturnAt }, unread { notifications } (unread count for the bell badge, same as meta.unread on GET /notifications), photos { newCount }, gazette { gazetteId, issueNumber, messageCount, printedAt, subtitle, isNew } for the latest printed gazette or null (isNew turns false once the resident opens it), newsletter { newsletterId, title, month, issueNumber, sentAt, subtitle, isNew } for the home's latest in-app newsletter or null, and evacuation { evacuationEventId, type (mock or real), title, startedAt, assemblyPoint, checkStatus, residentResponse, residentRespondedAt } while a drill or fire is active at the home, otherwise null. Answer it with POST /app/evacuations/me/check. Photos and newsletter are empty when Family Engagement is off; evacuation is null when that module is off."
+                "description": "Resident app Home tab in one call. Run Login Resident first. Returns resident { name, photoUrl, homeName }, status { isOut, label, destination, since, expectedReturnAt }, carerCall { phoneNumber } (the number the Call a Carer button opens in the phone's dialler, set per home by admins as carerCallPhone; null when the home has not set one, so hide or disable the button), unread { notifications } (unread count for the bell badge, same as meta.unread on GET /notifications), photos { newCount }, gazette { gazetteId, issueNumber, messageCount, printedAt, subtitle, isNew } for the latest printed gazette or null (isNew turns false once the resident opens it), newsletter { newsletterId, title, month, issueNumber, sentAt, subtitle, isNew } for the home's latest in-app newsletter or null, and evacuation { evacuationEventId, type (mock or real), title, startedAt, assemblyPoint, checkStatus, residentResponse, residentRespondedAt } while a drill or fire is active at the home, otherwise null. Answer it with POST /app/evacuations/me/check. Photos and newsletter are empty when Family Engagement is off; evacuation is null when that module is off."
               },
               "response": []
             },
@@ -17003,7 +17003,7 @@
                     "settings"
                   ]
                 },
-                "description": "Settings on the resident app's My Profile screen: { largeText, soundAlerts, sharePhotos }. The rest of the screen comes from the common profile APIs."
+                "description": "Settings on the resident app's My Profile screen: { profile { profileIcon, name, roomNumber, branchName, organizationName }, largeText, soundAlerts, sharePhotos }. profileIcon is the resident's account picture, or the photo staff set on the resident record when they have none. profile is read-only: update my settings ignores it."
               },
               "response": []
             },
@@ -17048,7 +17048,7 @@
                     "settings"
                   ]
                 },
-                "description": "Saves one or more settings; settings left out keep their value. Each must be true or false. sharePhotos is the resident's photography consent, recorded with the time and the resident as recorder; turning it off stops new photos being shared, and photos shared before then stay visible. Returns { largeText, soundAlerts, sharePhotos }. 400 invalid_resident_setting or nothing_to_update."
+                "description": "Saves one or more settings; settings left out keep their value. Each must be true or false. sharePhotos is the resident's photography consent, recorded with the time and the resident as recorder; turning it off stops new photos being shared, and photos shared before then stay visible. Returns { largeText, soundAlerts, sharePhotos }. 400 invalid_resident_setting or nothing_to_update. Only largeText, soundAlerts and sharePhotos can be changed; profile and any other fields in the body are ignored. Returns the same shape as get my settings, profile included."
               },
               "response": []
             }
@@ -18653,7 +18653,7 @@
                 "header": [],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Willow House\",\n  \"timezone\": \"Europe/London\",\n  \"assemblyPoint\": \"Front car park\",\n  \"settings\": {\n    \"enableBreaks\": true,\n    \"lateGraceMinutes\": 5,\n    \"allowPhoneCheckIn\": false\n  },\n  \"manager\": {\n    \"email\": \"{{inviteEmail}}\",\n    \"name\": \"Site Manager Name\",\n    \"jobTitleId\": \"{{jobTitleId}}\",\n    \"startDate\": \"2026-02-01T00:00:00.000Z\"\n  }\n}\n",
+                  "raw": "{\n  \"name\": \"Willow House\",\n  \"timezone\": \"Europe/London\",\n  \"assemblyPoint\": \"Front car park\",\n  \"settings\": {\n    \"enableBreaks\": true,\n    \"lateGraceMinutes\": 5,\n    \"allowPhoneCheckIn\": false\n  },\n  \"manager\": {\n    \"email\": \"{{inviteEmail}}\",\n    \"name\": \"Site Manager Name\",\n    \"jobTitleId\": \"{{jobTitleId}}\",\n    \"startDate\": \"2026-02-01T00:00:00.000Z\"\n  },\n  \"carerCallPhone\": \"+44 20 7946 0000\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -18672,7 +18672,7 @@
                     "branches"
                   ]
                 },
-                "description": "The Branch ID (code) is generated by the system. Saves branchId to collection variables."
+                "description": "The Branch ID (code) is generated by the system. Saves branchId to collection variables. carerCallPhone (optional): the number the resident app's Call a Carer button dials for this home. Digits, spaces, +, - and brackets, 5-25 characters; \"\" or null clears it. 400 invalid_carer_call_phone."
               },
               "response": [
                 {
@@ -18925,7 +18925,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"assemblyPoint\": \"Rear garden gate\",\n  \"emergencyPin\": \"123456\",\n  \"settings\": {\n    \"allowPhoneCheckIn\": true,\n    \"lateGraceMinutes\": 10\n  }\n}\n",
+                  "raw": "{\n  \"assemblyPoint\": \"Rear garden gate\",\n  \"emergencyPin\": \"123456\",\n  \"settings\": {\n    \"allowPhoneCheckIn\": true,\n    \"lateGraceMinutes\": 10\n  },\n  \"carerCallPhone\": \"+44 20 7946 0000\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -18943,7 +18943,7 @@
                     "{{branchId}}"
                   ]
                 },
-                "description": "Requires superAdmin, owner, or siteManager. emergencyPin is hashed and never returned."
+                "description": "Requires superAdmin, owner, or siteManager. emergencyPin is hashed and never returned. carerCallPhone (optional): the number the resident app's Call a Carer button dials for this home. Digits, spaces, +, - and brackets, 5-25 characters; \"\" or null clears it. 400 invalid_carer_call_phone."
               },
               "response": []
             },
@@ -37808,466 +37808,6 @@
               ]
             },
             "description": "Marks one notification as read; no body. Use the notificationId saved by notifications. 404 notification_not_found for an unknown id."
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Today APIs - 26 Nov 2026",
-      "description": "APIs created or changed for line managers on 26 Nov 2026. Use a line manager token and x-org-id.",
-      "item": [
-        {
-          "name": "team compliance",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Team compliance fetched\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    pm.expect(pm.response.json().data.scores).to.be.an(\"object\");",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "x-org-id",
-                "value": "{{organizationId}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{url}}/app/compliance/team?page=1&limit=10",
-              "host": [
-                "{{url}}"
-              ],
-              "path": [
-                "app",
-                "compliance",
-                "team"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                },
-                {
-                  "key": "tab",
-                  "value": "supervision",
-                  "description": "supervision | appraisal | competency | training. Leave out for all 4.",
-                  "disabled": true
-                },
-                {
-                  "key": "jobTitleId",
-                  "value": "",
-                  "description": "Dropdown 'Role: ...' (job title). Not with staffId.",
-                  "disabled": true
-                },
-                {
-                  "key": "staffId",
-                  "value": "",
-                  "description": "Dropdown: one person. Not with jobTitleId.",
-                  "disabled": true
-                },
-                {
-                  "key": "branchId",
-                  "value": "",
-                  "description": "Owner / super admin only (required for them).",
-                  "disabled": true
-                }
-              ]
-            },
-            "description": "Team Compliance screen (Supervision / Appraisal / Competency / Training tabs). Line manager: direct reports on own site. Site manager: own site. Owner: pass branchId. Returns scores, byDepartment, byItem (competency & training), staff rows with percent + level (green >= 90, amber >= 70, red, notDue). filters (roles + staff for the dropdown) only on page 1."
-          },
-          "response": []
-        },
-        {
-          "name": "team compliance export",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Export links returned\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    const data = pm.response.json().data;",
-                  "    pm.expect(data.csv.url).to.be.a(\"string\");",
-                  "    pm.expect(data.pdf.url).to.be.a(\"string\");",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "x-org-id",
-                "value": "{{organizationId}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{url}}/app/compliance/team/export",
-              "host": [
-                "{{url}}"
-              ],
-              "path": [
-                "app",
-                "compliance",
-                "team",
-                "export"
-              ],
-              "query": [
-                {
-                  "key": "tab",
-                  "value": "supervision",
-                  "description": "supervision | appraisal | competency | training. Leave out for all 4.",
-                  "disabled": true
-                },
-                {
-                  "key": "jobTitleId",
-                  "value": "",
-                  "description": "Dropdown 'Role: ...' (job title). Not with staffId.",
-                  "disabled": true
-                },
-                {
-                  "key": "staffId",
-                  "value": "",
-                  "description": "Dropdown: one person. Not with jobTitleId.",
-                  "disabled": true
-                },
-                {
-                  "key": "branchId",
-                  "value": "",
-                  "description": "Owner / super admin only (required for them).",
-                  "disabled": true
-                }
-              ]
-            },
-            "description": "Export CSV + PDF for the same tab and filter (all tabs when tab is left out). Returns short-lived download links."
-          },
-          "response": []
-        },
-        {
-          "name": "site compliance (line manager)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Site compliance fetched\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "x-org-id",
-                "value": "{{organizationId}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{url}}/app/site-live/compliance?page=1&limit=10",
-              "host": [
-                "{{url}}"
-              ],
-              "path": [
-                "app",
-                "site-live",
-                "compliance"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            },
-            "description": "Site compliance (supervision by department and staff). For a line manager it covers their direct reports on their own site."
-          },
-          "response": []
-        },
-        {
-          "name": "site compliance export (line manager)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Export links returned\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "x-org-id",
-                "value": "{{organizationId}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{url}}/app/site-live/compliance/export?format=url",
-              "host": [
-                "{{url}}"
-              ],
-              "path": [
-                "app",
-                "site-live",
-                "compliance",
-                "export"
-              ],
-              "query": [
-                {
-                  "key": "format",
-                  "value": "url"
-                }
-              ]
-            },
-            "description": "CSV + PDF download links for site compliance. Line manager: their direct reports only."
-          },
-          "response": []
-        },
-        {
-          "name": "fire drills (line manager)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Fire drills fetched\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "x-org-id",
-                "value": "{{organizationId}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{url}}/app/evacuations?page=1&limit=10",
-              "host": [
-                "{{url}}"
-              ],
-              "path": [
-                "app",
-                "evacuations"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "10"
-                }
-              ]
-            },
-            "description": "Fire Drills screen: tracker (progress), history and active evacuation. Line manager: own site only, needs fireDrillEvacuation.view. Starting or logging a drill is still site manager and above."
-          },
-          "response": []
-        },
-        {
-          "name": "log a drill (line manager)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Drill logged\", function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "x-org-id",
-                "value": "{{organizationId}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"kind\": \"day\",\n  \"startedAt\": \"2026-10-20T12:00:00Z\",\n  \"durationSeconds\": 3,\n  \"area\": \"Whole home\",\n  \"participants\": 9,\n  \"issues\": [\n    \"Door 3 slow to close\"\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{url}}/app/evacuations/log",
-              "host": [
-                "{{url}}"
-              ],
-              "path": [
-                "app",
-                "evacuations",
-                "log"
-              ]
-            },
-            "description": "Log a Drill screen. kind: day | night | compartment | falseAlarm. startedAt (not in the future), durationSeconds required. Optional: area, cause, notes, residentsMoved, participants, issues[]. Send evacuationEventId (of an ended drill) instead to add details to it. Line manager: own site only, needs fireDrillEvacuation.manage."
-          },
-          "response": []
-        },
-        {
-          "name": "drill in progress - my team (line manager)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Team roll call fetched\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "x-org-id",
-                "value": "{{organizationId}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{url}}/app/evacuations/{{evacuationEventId}}/team?page=1&limit=20",
-              "host": [
-                "{{url}}"
-              ],
-              "path": [
-                "app",
-                "evacuations",
-                "{{evacuationEventId}}",
-                "team"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "20"
-                }
-              ]
-            },
-            "description": "Drill in progress: the line manager team (direct reports + supervisees, active, own site) for one evacuation. Row: staffId, name, photoUrl, department, onSite (on the roll call when the drill started), status (safe | unknown | missing | offSite), markedAt, markedBy. meta.summary: { safe, onSite, total }. Get evacuationEventId from GET /app/evacuations/active. Needs fireDrillEvacuation.view."
-          },
-          "response": []
-        },
-        {
-          "name": "drill in progress - mark safe (line manager)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Marked safe\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "x-org-id",
-                "value": "{{organizationId}}"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{url}}/app/evacuations/{{evacuationEventId}}/team/{{staffId}}/safe",
-              "host": [
-                "{{url}}"
-              ],
-              "path": [
-                "app",
-                "evacuations",
-                "{{evacuationEventId}}",
-                "team",
-                "{{staffId}}",
-                "safe"
-              ]
-            },
-            "description": "Mark safe on behalf of a team member. Active drills only (409 otherwise); member must be on the team (403 not_direct_report). Pressing again changes nothing. Updates the same roll call the site manager sees. Needs fireDrillEvacuation.manage."
           },
           "response": []
         }

@@ -1,4 +1,5 @@
 const { Resident } = require("@models/Resident");
+const { User } = require("@models/UserModel");
 const { AppError } = require("@services/_errors/AppError");
 
 const PREFERENCE_PATHS = {
@@ -8,12 +9,24 @@ const PREFERENCE_PATHS = {
 
 const SETTING_KEYS = [...Object.keys(PREFERENCE_PATHS), "sharePhotos"];
 
-const getSettings = async ({ resident }) => {
-  const record = await Resident.findById(resident.residentId)
-    .select("appSettings photographyConsent")
-    .lean();
+const profileOf = (resident, user) => ({
+  profileIcon: user?.profileIcon || resident.photoUrl || "",
+  name: resident.name || user?.name || "",
+  roomNumber: resident.roomNumber || null,
+  branchName: resident.branchName || null,
+  organizationName: resident.organizationName || null,
+});
+
+const getSettings = async ({ resident, userId }) => {
+  const [record, user] = await Promise.all([
+    Resident.findById(resident.residentId)
+      .select("appSettings photographyConsent")
+      .lean(),
+    userId ? User.findById(userId).select("name profileIcon").lean() : null,
+  ]);
 
   return {
+    profile: profileOf(resident, user),
     largeText: record?.appSettings?.largeText ?? false,
     soundAlerts: record?.appSettings?.soundAlerts ?? true,
     sharePhotos: record?.photographyConsent === true,
@@ -72,7 +85,7 @@ const updateSettings = async ({
     );
   }
 
-  return getSettings({ resident });
+  return getSettings({ resident, userId });
 };
 
 module.exports = { getSettings, updateSettings };

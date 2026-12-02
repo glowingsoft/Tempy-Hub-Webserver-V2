@@ -114,6 +114,7 @@ const getHomeScreen = async (req, res) => {
   try {
     const data = await residentHomeService.getHomeScreen({
       resident: req.resident,
+      userId: req.user._id,
     });
     return sendResponse({
       res,

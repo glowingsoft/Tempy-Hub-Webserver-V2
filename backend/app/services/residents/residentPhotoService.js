@@ -1,14 +1,7 @@
 const { Resident } = require("@models/Resident");
-const {
-  isSharing,
-  hasSharedPhotos,
-  sharedPhotoMatch,
-} = require("@utils/photoSharing");
+const { isSharing, hasSharedPhotos } = require("@utils/photoSharing");
 const { User } = require("@models/UserModel");
 const { FamilyUpload } = require("@models/FamilyUpload");
-const { FamilyPost } = require("@models/FamilyPost");
-const { FamilyMedia } = require("@models/FamilyMedia");
-const { FamilyUploadStatus, FamilyPostStatus } = require("@models/domainEnums");
 const { AppError } = require("@services/_errors/AppError");
 const { facetCount } = require("@utils/paginate");
 const { generateMeta } = require("@utils/responseUtil");
@@ -21,8 +14,7 @@ const {
   isFamilyModuleActive,
 } = require("@appServices/family/familyAccessService");
 const { loadSharing } = require("./residentFamilyService");
-
-const PhotoTab = { ALL: "all", FAMILY: "family", HOME: "home" };
+const { PhotoTab, textOf, photoStages } = require("./residentPhotoQuery");
 
 const SUBTITLE = "Pictures your family and carers have shared with you.";
 
@@ -40,74 +32,6 @@ const firstName = (value) =>
   String(value || "")
     .trim()
     .split(/\s+/)[0];
-
-const textOf = (field) => ({ $ifNull: [field, ""] });
-
-const familyPhotoStages = ({ residentId, organizationId }) => [
-  {
-    $match: {
-      residentId,
-      organizationId,
-      status: FamilyUploadStatus.APPROVED,
-    },
-  },
-  {
-    $project: {
-      source: { $literal: PhotoTab.FAMILY },
-      sortAt: "$decidedAt",
-      authorId: 1,
-      mediaIds: 1,
-      title: textOf("$message"),
-    },
-  },
-];
-
-const homePhotoStages = ({ residentId, organizationId }) => [
-  {
-    $match: {
-      organizationId,
-      taggedResidentIds: residentId,
-      status: FamilyPostStatus.PUBLISHED,
-    },
-  },
-  {
-    $project: {
-      source: { $literal: PhotoTab.HOME },
-      sortAt: "$createdAt",
-      authorId: 1,
-      mediaIds: 1,
-      title: {
-        $cond: [
-          { $gt: [{ $strLenCP: textOf("$title") }, 0] },
-          "$title",
-          textOf("$message"),
-        ],
-      },
-    },
-  },
-];
-
-const photoStages = ({ scope, sharing, tab }) => [
-  ...familyPhotoStages(scope),
-  {
-    $unionWith: {
-      coll: FamilyPost.collection.name,
-      pipeline: homePhotoStages(scope),
-    },
-  },
-  { $match: sharedPhotoMatch(sharing, "sortAt") },
-  ...(tab === PhotoTab.ALL ? [] : [{ $match: { source: tab } }]),
-  { $unwind: "$mediaIds" },
-  {
-    $lookup: {
-      from: FamilyMedia.collection.name,
-      localField: "mediaIds",
-      foreignField: "_id",
-      as: "media",
-    },
-  },
-  { $unwind: "$media" },
-];
 
 const newestFirst = { $sort: { sortAt: -1, "media._id": -1 } };
 

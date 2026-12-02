@@ -4,12 +4,15 @@ const {
   isFamilyModuleActive,
 } = require("@appServices/family/familyAccessService");
 const evacuationService = require("@adminServices/evacuation/evacuationService");
+const {
+  countUnread,
+} = require("@commonServices/notifications/notificationService");
 const { latestNewsletter } = require("./residentNewsletterService");
 const {
   loadSharing,
-  countNewPhotos,
   latestPrintedGazette,
 } = require("./residentFamilyService");
+const { countNewPhotos } = require("./residentPhotoQuery");
 
 const homeStatus = (resident) => {
   const isOut = Boolean(resident?.isOut);
@@ -32,8 +35,8 @@ const homeGazette = (gazette, seenAt) => {
   };
 };
 
-const getHomeScreen = async ({ resident }) => {
-  const [sharing, record, evacuation] = await Promise.all([
+const getHomeScreen = async ({ resident, userId }) => {
+  const [sharing, record, evacuation, notifications] = await Promise.all([
     loadSharing(resident.residentId),
     Resident.findById(resident.residentId)
       .select(
@@ -41,6 +44,7 @@ const getHomeScreen = async ({ resident }) => {
       )
       .lean(),
     evacuationService.getResidentEvacuation({ resident }),
+    countUnread(userId),
   ]);
   const familyActive = isFamilyModuleActive(sharing.organization);
   const photosVisible = familyActive && hasSharedPhotos(sharing);
@@ -75,6 +79,7 @@ const getHomeScreen = async ({ resident }) => {
       homeName: resident.branchName,
     },
     status: homeStatus(record),
+    unread: { notifications },
     photos: { newCount },
     gazette: homeGazette(gazette, record?.gazetteSeenAt),
     newsletter,

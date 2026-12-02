@@ -467,6 +467,12 @@ scoped.get(
   requireModule(ModuleSlug.COMPETENCY_SUPERVISION_APPRAISAL),
   requirementController.getRequirement,
 );
+scoped.patch(
+  "/requirements/:requirementId",
+  requireRoles(MANAGERS),
+  requireModule(ModuleSlug.COMPETENCY_SUPERVISION_APPRAISAL),
+  requirementController.updateRequirement,
+);
 scoped.post(
   "/requirements",
   requireRoles(MANAGERS),

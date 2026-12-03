@@ -93,6 +93,14 @@ const appraisalRecordSchema = new mongoose.Schema(
 
 appraisalRecordSchema.index({ organizationId: 1, staffId: 1, completedAt: -1 });
 appraisalRecordSchema.index({ organizationId: 1, branchId: 1, status: 1 });
+appraisalRecordSchema.index(
+  { organizationId: 1, staffId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: ComplianceMeetingStatus.SCHEDULED },
+    name: "org_staff_open_scheduled_appraisal",
+  }
+);
 
 const AppraisalRecord =
   mongoose.models.AppraisalRecord ||

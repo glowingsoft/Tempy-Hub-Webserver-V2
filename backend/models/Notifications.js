@@ -29,6 +29,7 @@ const NotificationTypes = {
   BOOKING_CANCELED: "bookingCanceled",
   LEAVE_REQUEST_UPDATE: "leaveRequestUpdate",
   SHIFT_CLAIM_UPDATE: "shiftClaimUpdate",
+  SHIFT_ASSIGNED: "shiftAssigned",
   REQUIREMENT_ASSIGNED: "requirementAssigned",
   MEETING_BOOKED: "meetingBooked",
   ANNOUNCEMENT: "announcement",

@@ -21,6 +21,7 @@ const {
   resolveScopedSuperviseeIds,
   scopeStaffIdForActor,
   MANAGER_ROLES,
+  duplicateKey,
 } = require("../staff/staffAccess");
 const { DEFAULT_TZ, inZone, supervisionStanding } = require("../supervision/supervisionSchedule");
 const {
@@ -491,33 +492,48 @@ const createAppraisal = async ({
     throw new AppError("appraisal_schedule_required", 400);
   }
 
+  if (meetingStatus === ComplianceMeetingStatus.SCHEDULED) {
+    const open = await AppraisalRecord.exists({
+      organizationId: staff.organizationId,
+      staffId: staff._id,
+      status: ComplianceMeetingStatus.SCHEDULED,
+    });
+    if (open) throw new AppError("appraisal_already_scheduled", 409);
+  }
+
   const [timezone, conductor] = await Promise.all([
     timezoneFor(staff.branchId),
     actorConductor({ actor, organizationId }),
   ]);
 
-  const record = await AppraisalRecord.create({
-    organizationId,
-    staffId: staff._id,
-    branchId: staff.branchId,
-    kind: parseKind(kind),
-    periodLabel: periodLabel || "",
-    scheduledAt: scheduledAt ? atZone(scheduledAt, timezone) : null,
-    completedAt:
-      meetingStatus === ComplianceMeetingStatus.COMPLETED
-        ? completedAt
-          ? atZone(completedAt, timezone)
-          : moment.tz(timezone).toDate()
-        : null,
-    conductedByStaffId: conductor.conductedByStaffId,
-    conductedByUserId: conductor.conductedByUserId,
-    managerComments: textFrom(managerComments),
-    goals: textFrom(goals),
-    trainingNeeds: textFrom(trainingNeeds),
-    actionPoints: actionPointsFrom(actionPoints),
-    file: fileFrom(file),
-    status: meetingStatus,
-  });
+  let record;
+  try {
+    record = await AppraisalRecord.create({
+      organizationId,
+      staffId: staff._id,
+      branchId: staff.branchId,
+      kind: parseKind(kind),
+      periodLabel: periodLabel || "",
+      scheduledAt: scheduledAt ? atZone(scheduledAt, timezone) : null,
+      completedAt:
+        meetingStatus === ComplianceMeetingStatus.COMPLETED
+          ? completedAt
+            ? atZone(completedAt, timezone)
+            : moment.tz(timezone).toDate()
+          : null,
+      conductedByStaffId: conductor.conductedByStaffId,
+      conductedByUserId: conductor.conductedByUserId,
+      managerComments: textFrom(managerComments),
+      goals: textFrom(goals),
+      trainingNeeds: textFrom(trainingNeeds),
+      actionPoints: actionPointsFrom(actionPoints),
+      file: fileFrom(file),
+      status: meetingStatus,
+    });
+  } catch (error) {
+    if (duplicateKey(error)) throw new AppError("appraisal_already_scheduled", 409);
+    throw error;
+  }
 
   if (record.scheduledAt && meetingStatus === ComplianceMeetingStatus.SCHEDULED) {
     await notifyStaff({

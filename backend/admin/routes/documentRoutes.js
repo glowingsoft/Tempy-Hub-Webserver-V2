@@ -26,6 +26,7 @@ const MANAGERS = [
   MembershipRole.OWNER,
   MembershipRole.SITE_MANAGER,
 ];
+const asUploader = requireRoles([...MANAGERS, MembershipRole.LINE_MANAGER]);
 
 router.get(
   "/:documentId/acknowledgements",
@@ -51,7 +52,7 @@ router.patch(
 );
 router.delete(
   "/:documentId",
-  requireRoles(MANAGERS),
+  asUploader,
   requirePermission(DOCUMENTS_MANAGE),
   documentController.deleteDocument
 );

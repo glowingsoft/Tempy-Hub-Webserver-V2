@@ -69,8 +69,8 @@ const assertMayManageStaff = (standing, branchId) => {
   }
 };
 
-/** Line managers may assign signatures only on their own site. */
-const assertMayAssignDocumentSignatures = (standing, branchId) => {
+/** Line managers only on their own site; other managers as assertMayManageStaff. */
+const assertMayConfigureOwnSite = (standing, branchId) => {
   if (standing.role === MembershipRole.LINE_MANAGER) {
     if (
       !standing.branchId ||
@@ -83,6 +83,10 @@ const assertMayAssignDocumentSignatures = (standing, branchId) => {
   }
   assertMayManageStaff(standing, branchId);
 };
+
+/** Line managers may assign signatures only on their own site. */
+const assertMayAssignDocumentSignatures = (standing, branchId) =>
+  assertMayConfigureOwnSite(standing, branchId);
 
 /** Start / log a drill: site managers as before; line managers only on their own site. */
 const assertMayRaiseEvacuation = (standing, branchId) => {
@@ -461,6 +465,7 @@ module.exports = {
   STAFF_PROFILE_ROLES,
   actorStanding,
   assertMayManageStaff,
+  assertMayConfigureOwnSite,
   assertMayAssignDocumentSignatures,
   assertMayRaiseEvacuation,
   assertMayCloseEvacuation,

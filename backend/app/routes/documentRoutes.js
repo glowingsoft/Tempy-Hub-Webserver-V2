@@ -44,10 +44,10 @@ router.post("/bulk-upload", asUploader, requirePermission(DOCUMENTS_MANAGE), rec
 router.get("/:documentId/signature-request", asAssigner, requirePermission(DOCUMENTS_MANAGE), documentController.getSignatureRequest);
 router.post("/:documentId/signature-request", asAssigner, requirePermission(DOCUMENTS_MANAGE), documentController.sendForSignature);
 router.delete("/:documentId", asUploader, requirePermission(DOCUMENTS_MANAGE), documentController.deleteDocument);
-router.get("/visitor-library", asManager, requirePermission(DOCUMENTS_VIEW), documentController.listVisitorDocuments);
-router.post("/qr-code", asManager, requirePermission(DOCUMENTS_MANAGE), documentController.createQrCode);
-router.post("/:documentId/qr-link/regenerate", asManager, requirePermission(DOCUMENTS_MANAGE), documentController.regenerateQrLink);
-router.delete("/:documentId/qr-link", asManager, requirePermission(DOCUMENTS_MANAGE), documentController.revokeQrLink);
+router.get("/visitor-library", asUploader, requirePermission(DOCUMENTS_VIEW), documentController.listVisitorDocuments);
+router.post("/qr-code", asUploader, requirePermission(DOCUMENTS_MANAGE), documentController.createQrCode);
+router.post("/:documentId/qr-link/regenerate", asUploader, requirePermission(DOCUMENTS_MANAGE), documentController.regenerateQrLink);
+router.delete("/:documentId/qr-link", asUploader, requirePermission(DOCUMENTS_MANAGE), documentController.revokeQrLink);
 
 router.get("/", requirePermission(DOCUMENTS_VIEW), documentController.listDocuments);
 router.post(

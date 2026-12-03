@@ -3,6 +3,7 @@ const { ModuleSlug } = require("@models/domainEnums");
 const {
   actorStanding,
   assertMayManageStaff,
+  assertMayConfigureOwnSite,
   assertMayApproveForStaff,
   assertBranchInOrganization,
   scopeBranchFilter,
@@ -23,6 +24,7 @@ module.exports = {
   TEAM_APPROVER_ROLES,
   actorStanding,
   assertMayManageStaff,
+  assertMayConfigureOwnSite,
   assertMayApproveForStaff,
   assertBranchInOrganization,
   scopeBranchFilter,

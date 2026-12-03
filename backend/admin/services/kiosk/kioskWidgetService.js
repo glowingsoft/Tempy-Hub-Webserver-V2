@@ -9,7 +9,7 @@ const {
 } = require("@models/domainEnums");
 const {
   actorStanding,
-  assertMayManageStaff,
+  assertMayConfigureOwnSite,
   assertBranchInOrganization,
   scopeBranchFilter,
 } = require("@adminServices/staff/staffAccess");
@@ -126,7 +126,7 @@ const assertWidgetScope = async ({ actor, organizationId, branchId }) => {
   if (!branchId) throw new AppError("invalid_id", 400);
   const standing = await actorStanding(actor, organizationId);
   const scoped = scopeBranchFilter(standing, branchId);
-  assertMayManageStaff(standing, scoped || branchId);
+  assertMayConfigureOwnSite(standing, scoped || branchId);
   if (scoped && String(scoped) !== String(branchId)) {
     throw new AppError("outside_managed_branch", 403);
   }

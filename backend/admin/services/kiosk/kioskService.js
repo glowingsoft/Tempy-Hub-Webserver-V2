@@ -5,6 +5,7 @@ const { paginateWithFacet, keywordOr, facetCount } = require("@utils/paginate");
 const {
   actorStanding,
   assertMayManageStaff,
+  assertMayConfigureOwnSite,
   assertBranchInOrganization,
   scopeBranchFilter,
 } = require("@adminServices/staff/staffAccess");
@@ -1483,10 +1484,15 @@ const applyPresenceMatch = (match, presence) => {
   Object.assign(match, offline);
 };
 
-const orgBranchIds = async ({ actor, organizationId, branchId }) => {
+const orgBranchIds = async ({
+  actor,
+  organizationId,
+  branchId,
+  assertScope = assertMayManageStaff,
+}) => {
   const standing = await actorStanding(actor, organizationId);
   const scopedBranchId = scopeBranchFilter(standing, branchId);
-  assertMayManageStaff(standing, scopedBranchId);
+  assertScope(standing, scopedBranchId);
 
   const branchFilter = { organizationId };
   if (scopedBranchId) {
@@ -1607,7 +1613,12 @@ const listKiosksForAdmin = async ({
   presence,
   deviceType,
 }) => {
-  const branchIds = await orgBranchIds({ actor, organizationId, branchId });
+  const branchIds = await orgBranchIds({
+    actor,
+    organizationId,
+    branchId,
+    assertScope: assertMayConfigureOwnSite,
+  });
   if (!branchIds.length) return emptyKioskList(page, limit);
 
   const match = { branchId: { $in: branchIds } };

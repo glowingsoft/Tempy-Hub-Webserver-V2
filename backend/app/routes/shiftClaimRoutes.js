@@ -5,11 +5,15 @@ const {
   requireModule,
   requireRoles,
   requirePermission,
+  hasReportsIf,
 } = require("@middlewares/membershipMiddleware");
 const { MembershipRole, ModuleSlug } = require("@models/domainEnums");
 const shiftController = require("../controllers/shiftController");
 const shiftApprovalController = require("../../admin/controllers/shiftController");
-const { ROTA_APPROVE } = require("@adminServices/rota/shiftAccess");
+const {
+  ROTA_APPROVE,
+  TEAM_APPROVER_ROLES,
+} = require("@adminServices/rota/shiftAccess");
 
 const router = express.Router();
 
@@ -21,23 +25,19 @@ router.use(
 
 router.post("/:claimId/withdraw", shiftController.withdrawClaim);
 
-const MANAGERS = [
-  MembershipRole.SUPER_ADMIN,
-  MembershipRole.OWNER,
-  MembershipRole.SITE_MANAGER,
-];
-
 router.post(
   "/:claimId/approve",
-  requireRoles(MANAGERS),
+  requireRoles(TEAM_APPROVER_ROLES),
+  hasReportsIf([MembershipRole.LINE_MANAGER]),
   requirePermission(ROTA_APPROVE),
-  shiftApprovalController.approveClaim,
+  shiftApprovalController.approveClaim
 );
 router.post(
   "/:claimId/reject",
-  requireRoles(MANAGERS),
+  requireRoles(TEAM_APPROVER_ROLES),
+  hasReportsIf([MembershipRole.LINE_MANAGER]),
   requirePermission(ROTA_APPROVE),
-  shiftApprovalController.rejectClaim,
+  shiftApprovalController.rejectClaim
 );
 
 module.exports = router;

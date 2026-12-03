@@ -24,12 +24,14 @@ const {
   LeaveRequestStatus,
   LeaveRequestSource,
   StaffProfileStatus,
+  MembershipRole,
   ModuleSlug,
   ShiftStatus,
 } = require("@models/domainEnums");
 const {
   actorStanding,
   assertMayManageStaff,
+  assertMayConfigureOwnSite,
   assertMayApproveForStaff,
   resolveScopedStaffIds,
 } = require("./leaveAccess");
@@ -1389,7 +1391,27 @@ const recordManagerLeave = async ({
   const leaveBranchId = resolveLeaveBranchId(profile, branchId);
   assertKnownLeaveType(leaveType);
   const standing = await actorStanding(actor, organizationId);
-  assertMayManageStaff(standing, profile.branchId);
+  assertMayConfigureOwnSite(standing, profile.branchId);
+
+  if (standing.role === MembershipRole.LINE_MANAGER) {
+    const self = await StaffProfile.findOne({
+      userId: actor._id,
+      organizationId,
+      status: StaffProfileStatus.ACTIVE,
+    })
+      .select("_id")
+      .lean();
+    if (self && String(self._id) === String(profile._id)) {
+      throw new AppError("line_manager_must_request_own_leave", 403);
+    }
+    await assertMayApproveForStaff({
+      standing,
+      actor,
+      organizationId,
+      branchId: profile.branchId,
+      targetStaffId: profile._id,
+    });
+  }
 
   await assertMayDecideForStaff({
     standing,

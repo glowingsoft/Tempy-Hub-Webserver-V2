@@ -56,6 +56,7 @@ const {
 const { TEAM_APPROVER_ROLES } = require("@adminServices/staff/staffAccess");
 const {
   ATTENDANCE_VIEW,
+  ATTENDANCE_MANAGE,
   ATTENDANCE_APPROVE,
 } = require("@adminServices/attendance/attendanceAccess");
 const {
@@ -509,7 +510,7 @@ scoped.post(
 
 scoped.post(
   "/shifts",
-  requireRoles(MANAGERS),
+  requireRoles(TEAM_APPROVER_ROLES),
   requireModule(ModuleSlug.ROTA_SCHEDULING),
   requirePermission(ROTA_MANAGE),
   shiftController.createShift,
@@ -617,7 +618,7 @@ scoped.get(
 );
 scoped.post(
   "/leave-requests/record",
-  requireRoles(MANAGERS),
+  requireRoles(TEAM_APPROVER_ROLES),
   requireModule(ModuleSlug.LEAVE),
   requirePermission(LEAVE_MANAGE),
   leaveController.recordManagerLeave,
@@ -794,14 +795,16 @@ scoped.get(
 
 scoped.get(
   "/kiosk-widgets",
-  requireRoles(MANAGERS),
+  requireRoles(INVITERS),
   requireModule(ModuleSlug.SIGN_IN_ATTENDANCE),
+  requirePermission(ATTENDANCE_VIEW),
   kioskWidgetController.listKioskWidgets,
 );
 scoped.put(
   "/kiosk-widgets",
-  requireRoles(MANAGERS),
+  requireRoles(INVITERS),
   requireModule(ModuleSlug.SIGN_IN_ATTENDANCE),
+  requirePermission(ATTENDANCE_MANAGE),
   kioskWidgetController.saveKioskWidgets,
 );
 

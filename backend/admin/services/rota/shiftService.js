@@ -23,11 +23,13 @@ const {
   ShiftVisibility,
   ShiftClaimStatus,
   StaffProfileStatus,
+  MembershipRole,
   ModuleSlug,
 } = require("@models/domainEnums");
 const {
   actorStanding,
   assertMayManageStaff,
+  assertMayConfigureOwnSite,
   assertMayApproveForStaff,
   assertBranchInOrganization,
   scopeBranchFilter,
@@ -381,6 +383,37 @@ const notifyShiftAssigned = ({ staffId, subjectId, shift }) => {
   });
 };
 
+/** Line Manager books only direct reports; own shifts must go through a claim. */
+const assertLineManagerMayBookStaff = async ({
+  standing,
+  actor,
+  organizationId,
+  branchId,
+  staffId,
+}) => {
+  if (standing.role !== MembershipRole.LINE_MANAGER) return;
+  if (!staffId) throw new AppError("insufficient_role", 403);
+
+  const self = await StaffProfile.findOne({
+    userId: actor._id,
+    organizationId,
+    status: StaffProfileStatus.ACTIVE,
+  })
+    .select("_id")
+    .lean();
+  if (self && String(self._id) === String(staffId)) {
+    throw new AppError("line_manager_must_claim_own_shift", 403);
+  }
+
+  await assertMayApproveForStaff({
+    standing,
+    actor,
+    organizationId,
+    branchId,
+    targetStaffId: staffId,
+  });
+};
+
 const applyShiftTimes = async (shift, { startsAt, endsAt, attendance }) => {
   const { timezone, maxShiftHours } = await loadBranchRota(shift.branchId);
   const startLocked = attendance && startsAt !== undefined && !sameInstant(startsAt, shift.startsAt);
@@ -516,8 +549,15 @@ const createShift = async ({
   const scopedBranchId = scopeBranchFilter(standing, branchId);
   if (!scopedBranchId) throw new AppError("branch_scope_required", 400);
 
-  assertMayManageStaff(standing, scopedBranchId);
+  assertMayConfigureOwnSite(standing, scopedBranchId);
   await assertBranchInOrganization(scopedBranchId, organizationId);
+  await assertLineManagerMayBookStaff({
+    standing,
+    actor,
+    organizationId,
+    branchId: scopedBranchId,
+    staffId,
+  });
 
   const { timezone, maxShiftHours } = await loadBranchRota(scopedBranchId);
   const times = parseShiftTimes(startsAt, endsAt, timezone);
@@ -690,7 +730,7 @@ const updateShift = async ({
   const previousStaffId = shift.staffId ? String(shift.staffId) : "";
 
   const standing = await actorStanding(actor, organizationId);
-  assertMayManageStaff(standing, shift.branchId);
+  assertMayConfigureOwnSite(standing, shift.branchId);
 
   const attendance = await findLinkedAttendance(shift._id);
   assertShiftNotLockedByAttendance(attendance, {
@@ -727,6 +767,16 @@ const updateShift = async ({
         status: StaffProfileStatus.ACTIVE,
       }).lean();
       if (!profile) throw new AppError("staff_profile_not_found", 404);
+      if (String(profile.branchId) !== String(shift.branchId)) {
+        throw new AppError("staff_not_in_branch", 400);
+      }
+      await assertLineManagerMayBookStaff({
+        standing,
+        actor,
+        organizationId,
+        branchId: shift.branchId,
+        staffId,
+      });
       shift.staffId = staffId;
       shift.status = ShiftStatus.SCHEDULED;
       shift.filledAt = new Date();

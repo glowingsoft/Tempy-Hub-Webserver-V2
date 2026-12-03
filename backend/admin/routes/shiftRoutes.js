@@ -6,9 +6,12 @@ const {
   requireModule,
   requirePermission,
 } = require("@middlewares/membershipMiddleware");
-const { MembershipRole, ModuleSlug } = require("@models/domainEnums");
+const { ModuleSlug } = require("@models/domainEnums");
 const shiftController = require("../controllers/shiftController");
-const { ROTA_MANAGE, ROTA_APPROVE } = require("@adminServices/rota/shiftAccess");
+const {
+  ROTA_MANAGE,
+  TEAM_APPROVER_ROLES,
+} = require("@adminServices/rota/shiftAccess");
 
 const router = express.Router();
 
@@ -18,16 +21,10 @@ router.use(
   requireModule(ModuleSlug.ROTA_SCHEDULING)
 );
 
-const MANAGERS = [
-  MembershipRole.SUPER_ADMIN,
-  MembershipRole.OWNER,
-  MembershipRole.SITE_MANAGER,
-];
-
 router.get("/:shiftId", shiftController.getShift);
 router.patch(
   "/:shiftId",
-  requireRoles(MANAGERS),
+  requireRoles(TEAM_APPROVER_ROLES),
   requirePermission(ROTA_MANAGE),
   shiftController.updateShift
 );

@@ -608,11 +608,29 @@ const getBranch = async ({ branchId, organizationId }) => {
     { $match: { _id: branchOid, organizationId: orgOid } },
     { $limit: 1 },
     branchManagersLookup(orgOid, branchOid),
+    {
+      $lookup: {
+        from: Organization.collection.name,
+        localField: "organizationId",
+        foreignField: "_id",
+        pipeline: [{ $project: { _id: 0, name: 1 } }],
+        as: "organization",
+      },
+    },
+    {
+      $set: {
+        organizationName: {
+          $ifNull: [{ $arrayElemAt: ["$organization.name", 0] }, ""],
+        },
+      },
+    },
+    { $unset: "organization" },
   ]);
 
   if (!branch) throw new AppError("branch_not_found", 404);
   return {
     ...branch,
+    carerCallPhone: branch.carerCallPhone || "",
     settings: buildSettings(branch.settings),
   };
 };

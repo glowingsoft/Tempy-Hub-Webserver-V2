@@ -1,0 +1,42 @@
+﻿# Keep Cursor index + agent search on app code (backend/).
+# Gitignored paths are already skipped; this adds bulky tracked files.
+
+node_modules/
+package-lock.json
+
+.env
+.env.*
+!.env.example
+
+logs/
+uploads/
+coverage/
+dist/
+.cache/
+.next/
+
+secretAssets/
+**/secretAssets/
+
+# Generated / dump contracts — open only when the task is Postman or Swagger
+swagger/swagger_output.json
+postman_collection/*.json
+postman/
+
+.tmp-docx/
+state/
+docs/
+
+*.log
+*.xlsx
+*.xls
+*.xlsm
+*.pdf
+*.zip
+*.mp4
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.lock

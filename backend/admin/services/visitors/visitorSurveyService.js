@@ -23,20 +23,12 @@ const {
 const {
   actorStanding,
   assertBranchInOrganization,
+  VISITOR_SURVEY_SETTINGS_ROLES,
+  VISITOR_SURVEY_VIEW_ROLES,
 } = require("./visitorAccess");
 
-const SETTINGS_ROLES = new Set([
-  MembershipRole.SUPER_ADMIN,
-  MembershipRole.OWNER,
-  MembershipRole.SITE_MANAGER,
-]);
-
-const LOG_ROLES = new Set([
-  MembershipRole.SUPER_ADMIN,
-  MembershipRole.OWNER,
-  MembershipRole.SITE_MANAGER,
-  MembershipRole.LINE_MANAGER,
-]);
+const SETTINGS_ROLES = new Set(VISITOR_SURVEY_SETTINGS_ROLES);
+const LOG_ROLES = new Set(VISITOR_SURVEY_VIEW_ROLES);
 
 const SYSTEM_QUESTIONS = [
   {

@@ -70,6 +70,7 @@ const {
 const {
   VISIT_VIEW,
   VISIT_MANAGE,
+  VISITOR_SURVEY_VIEW_ROLES,
 } = require("@adminServices/visitors/visitorAccess");
 const {
   PEEP_VIEW,
@@ -199,11 +200,7 @@ scoped.post(
 
 scoped.get(
   "/visitor-survey-settings",
-  requireRoles([
-    ...OWNER_OR_SA,
-    MembershipRole.SITE_MANAGER,
-    MembershipRole.LINE_MANAGER,
-  ]),
+  requireRoles(VISITOR_SURVEY_VIEW_ROLES),
   visitorSurveyController.getVisitorSurveySettings,
 );
 scoped.put(
@@ -213,11 +210,7 @@ scoped.put(
 );
 scoped.get(
   "/visitor-survey-questions",
-  requireRoles([
-    ...OWNER_OR_SA,
-    MembershipRole.SITE_MANAGER,
-    MembershipRole.LINE_MANAGER,
-  ]),
+  requireRoles(VISITOR_SURVEY_VIEW_ROLES),
   visitorSurveyController.listVisitorSurveyQuestions,
 );
 scoped.put(
@@ -227,20 +220,12 @@ scoped.put(
 );
 scoped.get(
   "/visitor-survey-responses",
-  requireRoles([
-    ...OWNER_OR_SA,
-    MembershipRole.SITE_MANAGER,
-    MembershipRole.LINE_MANAGER,
-  ]),
+  requireRoles(VISITOR_SURVEY_VIEW_ROLES),
   visitorSurveyController.listVisitorSurveyResponses,
 );
 scoped.post(
   "/visitor-survey-responses",
-  requireRoles([
-    ...OWNER_OR_SA,
-    MembershipRole.SITE_MANAGER,
-    MembershipRole.LINE_MANAGER,
-  ]),
+  requireRoles(VISITOR_SURVEY_VIEW_ROLES),
   visitorSurveyController.createVisitorSurveyResponse,
 );
 

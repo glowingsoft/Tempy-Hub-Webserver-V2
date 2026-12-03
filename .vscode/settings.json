@@ -1,0 +1,25 @@
+{
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/logs/**": true,
+    "**/uploads/**": true,
+    "**/coverage/**": true,
+    "**/.git/**": true,
+    "**/swagger/swagger_output.json": true,
+    "**/postman_collection/*.json": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/logs": true,
+    "**/uploads": true,
+    "**/package-lock.json": true,
+    "**/swagger/swagger_output.json": true,
+    "**/postman_collection/*.json": true,
+    "**/docs": true
+  },
+  "files.exclude": {
+    "**/logs": true,
+    "**/uploads": true,
+    "**/node_modules": true
+  }
+}

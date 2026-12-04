@@ -1,5 +1,32 @@
 const mongoose = require("mongoose");
-const { PeepConsentStatus, CareLevel } = require("./domainEnums");
+const {
+  PeepConsentStatus,
+  CareLevel,
+  PeepRecordStatus,
+} = require("./domainEnums");
+
+const peepAnswerSchema = new mongoose.Schema(
+  {
+    questionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "PeepQuestion",
+      required: true,
+    },
+    key: { type: String, default: "", trim: true },
+    prompt: { type: String, default: "", trim: true },
+    type: { type: String, default: "" },
+    value: { type: mongoose.Schema.Types.Mixed, default: null },
+    otherText: { type: String, default: "" },
+    score: { type: Number, default: 0 },
+    answeredByUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    answeredAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
 
 const peepRecordSchema = new mongoose.Schema(
   {
@@ -42,6 +69,20 @@ const peepRecordSchema = new mongoose.Schema(
     mobilityNotes: { type: String, default: "" },
     assistanceRequired: { type: String, default: "" },
     evacuationStrategy: { type: String, default: "" },
+    status: {
+      type: String,
+      enum: Object.values(PeepRecordStatus),
+      default: PeepRecordStatus.DRAFT,
+    },
+    zone: { type: String, default: "" },
+    score: { type: Number, default: 0 },
+    answers: { type: [peepAnswerSchema], default: [] },
+    answeredByUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    answeredAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

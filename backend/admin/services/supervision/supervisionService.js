@@ -19,7 +19,7 @@ const {
   scopeStaffIdForActor,
   duplicateKey,
 } = require("../staff/staffAccess");
-const { DEFAULT_TZ, inZone, supervisionStanding } = require("./supervisionSchedule");
+const { DEFAULT_TZ, inZone, sessionStateOf, supervisionStanding } = require("./supervisionSchedule");
 const { updateStaffComplianceSettings } = require("../staff/complianceSettings");
 const { actorConductor, conductedByStages } = require("../staff/meetingConductor");
 const {
@@ -59,22 +59,6 @@ const formatAt = (value, timezone) => {
   if (value == null || value === "") return null;
   const parsed = inZone(value, timezone);
   return parsed.isValid() ? parsed.format() : null;
-};
-
-const sessionStateOf = (row, timezone) => {
-  if (row.status === ComplianceMeetingStatus.COMPLETED) {
-    return "completed";
-  }
-  if (row.status === ComplianceMeetingStatus.CANCELLED) {
-    return "cancelled";
-  }
-  if (row.status !== ComplianceMeetingStatus.SCHEDULED) {
-    return row.status || "planned";
-  }
-  if (!row.scheduledAt) return "planned";
-  const at = inZone(row.scheduledAt, timezone);
-  if (!at.isValid()) return "planned";
-  return at.isBefore(inZone(null, timezone)) ? "overdue" : "planned";
 };
 
 const datesForViewer = (row, timezone) => ({

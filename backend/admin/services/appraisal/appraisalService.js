@@ -23,7 +23,12 @@ const {
   MANAGER_ROLES,
   duplicateKey,
 } = require("../staff/staffAccess");
-const { DEFAULT_TZ, inZone, supervisionStanding } = require("../supervision/supervisionSchedule");
+const {
+  DEFAULT_TZ,
+  inZone,
+  sessionStateOf,
+  supervisionStanding,
+} = require("../supervision/supervisionSchedule");
 const {
   loadOrgCycleSettings,
   effectiveIntervals,
@@ -418,10 +423,12 @@ const optionalSignatureUrl = (value) =>
 
 const withSignatureUrls = (row) => {
   if (!row) return row;
+  const timezone = row.branch?.timezone || DEFAULT_TZ;
   return {
     ...row,
     staffSignatureUrl: toPublicImageUrl(row.staffSignatureUrl),
     siteManagerSignatureUrl: toPublicImageUrl(row.siteManagerSignatureUrl),
+    sessionState: sessionStateOf(row, timezone),
   };
 };
 

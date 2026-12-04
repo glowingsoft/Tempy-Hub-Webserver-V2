@@ -74,6 +74,117 @@ const req = (name, method, pathParts, { body, query, test, header, description }
   response: [],
 });
 
+const saveQuestionId = {
+  listen: "test",
+  script: {
+    type: "text/javascript",
+    exec: [
+      'pm.test("OK", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));',
+      "const json = pm.response.json();",
+      'if (json.data && json.data._id) pm.collectionVariables.set("peepQuestionId", String(json.data._id));',
+      "if (Array.isArray(json.data) && json.data.length) {",
+      '  const custom = json.data.find((row) => row.source === "custom") || json.data[0];',
+      '  if (custom && custom._id) pm.collectionVariables.set("peepQuestionId", String(custom._id));',
+      "}",
+    ],
+  },
+};
+
+const questionsFolder = {
+  name: "PEEP questions",
+  item: [
+    req(
+      "list peep questions",
+      "GET",
+      ["admin", "organizations", "{{organizationId}}", "peep-questions"],
+      {
+        query: "includeInactive=false",
+        test: saveQuestionId,
+        description:
+          "Active PEEP form for staff. First call seeds 14 system questions. Use includeInactive=true to see deactivated ones.",
+      }
+    ),
+    req(
+      "list peep questions including inactive",
+      "GET",
+      ["admin", "organizations", "{{organizationId}}", "peep-questions"],
+      { query: "includeInactive=true", test: saveQuestionId }
+    ),
+    req(
+      "save peep questions",
+      "PUT",
+      ["admin", "organizations", "{{organizationId}}", "peep-questions"],
+      {
+        body: {
+          questions: [
+            {
+              key: "mobilityEquipment",
+              prompt: "Mobility Equipment Used",
+              type: "multiSelect",
+              required: false,
+              sortOrder: 4,
+              allowOther: true,
+              active: true,
+              options: [
+                { key: "none", label: "None", score: 0 },
+                { key: "wheelchair", label: "Wheelchair", score: 1 },
+              ],
+            },
+          ],
+        },
+        test: saveQuestionId,
+        description:
+          "Owner/SM replace the ordered question set. System keys stay; omitted custom questions are deactivated if already answered.",
+      }
+    ),
+    req(
+      "create peep question",
+      "POST",
+      ["admin", "organizations", "{{organizationId}}", "peep-questions"],
+      {
+        body: {
+          prompt: "Night-time evacuation notes",
+          type: "text",
+          required: false,
+          sortOrder: 15,
+          allowOther: false,
+        },
+        test: saveQuestionId,
+      }
+    ),
+    req(
+      "update peep question",
+      "PATCH",
+      [
+        "admin",
+        "organizations",
+        "{{organizationId}}",
+        "peep-questions",
+        "{{peepQuestionId}}",
+      ],
+      {
+        body: {
+          prompt: "Night-time evacuation notes (updated)",
+          type: "text",
+          required: false,
+          sortOrder: 15,
+        },
+      }
+    ),
+    req(
+      "delete peep question",
+      "DELETE",
+      [
+        "admin",
+        "organizations",
+        "{{organizationId}}",
+        "peep-questions",
+        "{{peepQuestionId}}",
+      ]
+    ),
+  ],
+};
+
 const peepFolder = {
   name: "PEEP records",
   item: [
@@ -87,7 +198,10 @@ const peepFolder = {
       "list peep records",
       "GET",
       ["admin", "organizations", "{{organizationId}}", "peep-records"],
-      { query: "page=1&limit=10&branchId={{branchId}}&peepLevel=&keyword=" }
+      {
+        query: "page=1&limit=10&branchId={{branchId}}&peepLevel=&keyword=",
+        description: "Each row includes answersAdded (true when the questionnaire was filled).",
+      }
     ),
     req(
       "create peep record",
@@ -97,13 +211,24 @@ const peepFolder = {
         body: {
           residentId: "{{residentId}}",
           peepLevel: "high",
+          status: "draft",
+          zone: "Ground floor east",
           supportNeeds: "Full assistance during evacuation.",
           primaryRoute: "Main stairwell",
           secondaryRoute: "Lift lobby to rear exit",
           equipmentRequired: "Evac chair",
           responsibleStaff: "Night coordinator",
+          answers: [
+            {
+              questionId: "{{peepQuestionId}}",
+              value: "Wheelchair notes",
+              otherText: "",
+            },
+          ],
         },
         test: saveId("peepRecordId", 201),
+        description:
+          "Create the resident PEEP. answers[] is optional. Run list peep questions first so peepQuestionId is set.",
       }
     ),
     req(
@@ -127,14 +252,27 @@ const peepFolder = {
       header: orgHeader,
       body: {
         peepLevel: "medium",
+        status: "completed",
+        zone: "Ground floor east",
         supportNeeds: "Partial assistance on stairs.",
+        answers: [
+          {
+            questionId: "{{peepQuestionId}}",
+            value: "Updated answer",
+            otherText: "",
+          },
+        ],
       },
       test: saveId("peepRecordId"),
+      description: "Same PeepRecord. Later staff overwrite answers; answersAdded stays true.",
     }),
   ],
 };
 
-adminPanel.item = adminPanel.item.filter((folder) => folder.name !== "PEEP records");
+adminPanel.item = adminPanel.item.filter(
+  (folder) => folder.name !== "PEEP records" && folder.name !== "PEEP questions"
+);
+adminPanel.item.push(questionsFolder);
 adminPanel.item.push(peepFolder);
 
 upsertVar("url", "http://localhost:6060/api/v1/");
@@ -145,6 +283,7 @@ upsertVar("residentId", "");
 upsertVar("floorPlanId", "");
 upsertVar("floorPlanPinId", "");
 upsertVar("peepRecordId", "");
+upsertVar("peepQuestionId", "");
 
 const patchLogin = (folder) => {
   for (const item of folder.item || []) {
@@ -168,5 +307,23 @@ const patchLogin = (folder) => {
 const appFolder = collection.item.find((i) => i.name === "App");
 if (appFolder) patchLogin(appFolder);
 
+const upsertLineHomeRequest = (folder, request) => {
+  if (!folder?.item) return;
+  const name = request.name;
+  const exists = folder.item.some((item) => item.name === name);
+  if (!exists) folder.item.push(request);
+};
+
+const adminLineHome = adminPanel.item.find((folder) => folder.name === "Line Home");
+upsertLineHomeRequest(
+  adminLineHome,
+  req(
+    "my team today checked in",
+    "GET",
+    ["admin", "organizations", "{{organizationId}}", "line-home", "today"],
+    { query: "tab=checkedIn&page=1&limit=20" }
+  )
+);
+
 fs.writeFileSync(FILE, `${JSON.stringify(collection, null, 2)}\n`);
-console.log("PEEP records folder injected; collection variables upserted");
+console.log("PEEP questions + PEEP records injected; Line Home checked-in added if missing");

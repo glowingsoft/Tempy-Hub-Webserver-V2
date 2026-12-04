@@ -1,0 +1,82 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/admin/invitations/{invitationId}"
+  },
+  {
+    "method": "GET",
+    "path": "/admin/organizations/(?:/([^/]+?))/evidence-requests"
+  },
+  {
+    "method": "GET",
+    "path": "/admin/organizations/(?:/([^/]+?))/evidence-requests/{evidenceRequestId}"
+  },
+  {
+    "method": "POST",
+    "path": "/admin/organizations/(?:/([^/]+?))/evidence-requests/{evidenceRequestId}/review"
+  },
+  {
+    "method": "PATCH",
+    "path": "/admin/organizations/(?:/([^/]+?))/invitations/{invitationId}"
+  },
+  {
+    "method": "GET",
+    "path": "/admin/organizations/(?:/([^/]+?))/leave-entitlements"
+  },
+  {
+    "method": "GET",
+    "path": "/admin/organizations/(?:/([^/]+?))/peep-questions"
+  },
+  {
+    "method": "POST",
+    "path": "/admin/organizations/(?:/([^/]+?))/peep-questions"
+  },
+  {
+    "method": "PUT",
+    "path": "/admin/organizations/(?:/([^/]+?))/peep-questions"
+  },
+  {
+    "method": "DELETE",
+    "path": "/admin/organizations/(?:/([^/]+?))/peep-questions/{questionId}"
+  },
+  {
+    "method": "PATCH",
+    "path": "/admin/organizations/(?:/([^/]+?))/peep-questions/{questionId}"
+  },
+  {
+    "method": "PATCH",
+    "path": "/admin/organizations/(?:/([^/]+?))/requirements/{requirementId}"
+  },
+  {
+    "method": "GET",
+    "path": "/app/assignments/{assignmentId}/evidence"
+  },
+  {
+    "method": "POST",
+    "path": "/app/assignments/{assignmentId}/evidence"
+  },
+  {
+    "method": "GET",
+    "path": "/app/compliance/team/{staffId}"
+  },
+  {
+    "method": "GET",
+    "path": "/app/compliance/team/download/{token}"
+  },
+  {
+    "method": "GET",
+    "path": "/app/family/data-request/file/{token}"
+  },
+  {
+    "method": "POST",
+    "path": "/app/leave-requests/report-sickness"
+  },
+  {
+    "method": "GET",
+    "path": "/app/site-live/compliance/download/{token}"
+  },
+  {
+    "method": "POST",
+    "path": "/communication/send-notification"
+  }
+]

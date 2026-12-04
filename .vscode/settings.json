@@ -1,4 +1,26 @@
 {
+  "cSpell.enabled": false,
+  "cSpell.diagnosticLevel": "Off",
+  "editor.links": false,
+  "editor.occurrencesHighlight": "off",
+  "editor.selectionHighlight": false,
+  "editor.semanticHighlighting.enabled": false,
+  "editor.unicodeHighlight.ambiguousCharacters": false,
+  "editor.unicodeHighlight.invisibleCharacters": false,
+  "errorLens.enabled": false,
+  "editor.semanticTokenColorCustomizations": {
+    "enabled": true,
+    "rules": {
+      "*": { "underline": false, "strikethrough": false },
+      "property": { "underline": false, "strikethrough": false },
+      "variable": { "underline": false, "strikethrough": false },
+      "parameter": { "underline": false, "strikethrough": false },
+      "member": { "underline": false, "strikethrough": false }
+    }
+  },
+  "[javascript]": {
+    "editor.semanticHighlighting.enabled": false
+  },
   "files.watcherExclude": {
     "**/node_modules/**": true,
     "**/logs/**": true,

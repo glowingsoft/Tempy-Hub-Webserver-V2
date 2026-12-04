@@ -1,4 +1,5 @@
 const moment = require("moment-timezone");
+const { ComplianceMeetingStatus } = require("@models/domainEnums");
 
 const DEFAULT_TZ = "Europe/London";
 
@@ -8,6 +9,22 @@ const inZone = (value, timezone) => {
   if (moment.isMoment(value)) return value.clone().tz(tz);
   if (value instanceof Date) return moment(value).tz(tz);
   return moment.tz(value, tz);
+};
+
+const sessionStateOf = (row, timezone) => {
+  if (row.status === ComplianceMeetingStatus.COMPLETED) {
+    return "completed";
+  }
+  if (row.status === ComplianceMeetingStatus.CANCELLED) {
+    return "cancelled";
+  }
+  if (row.status !== ComplianceMeetingStatus.SCHEDULED) {
+    return row.status || "planned";
+  }
+  if (!row.scheduledAt) return "planned";
+  const at = inZone(row.scheduledAt, timezone);
+  if (!at.isValid()) return "planned";
+  return at.isBefore(inZone(null, timezone)) ? "overdue" : "planned";
 };
 
 /**
@@ -98,4 +115,4 @@ const supervisionStanding = ({
   };
 };
 
-module.exports = { DEFAULT_TZ, inZone, supervisionStanding };
+module.exports = { DEFAULT_TZ, inZone, sessionStateOf, supervisionStanding };

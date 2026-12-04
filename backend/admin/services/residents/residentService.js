@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
+const moment = require("moment-timezone");
 const mongoose = require("mongoose");
 const { Resident } = require("@models/Resident");
 const { Branch } = require("@models/Branch");
@@ -40,6 +41,8 @@ const { encryptPasscode, decryptPasscode } = require("./residentPasscodeCrypto")
 
 const PASSCODE_PATTERN = /^\d{4,32}$/;
 const QR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const DEFAULT_TZ = "Europe/London";
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 const STATUS_ALIASES = {
   active: AdmissionStatus.ADMITTED,
@@ -137,24 +140,32 @@ const loadBranch = async ({ actor, organizationId, branchId, manage }) => {
   const standing = await actorStanding(actor, organizationId);
   if (manage) assertMayAccessResidents(standing, branchId);
   const branch = await Branch.findOne({ _id: branchId, organizationId })
-    .select("_id name code organizationId")
+    .select("_id name code organizationId timezone")
     .lean();
   if (!branch) throw new AppError("branch_not_found", 404);
   return { branch, standing };
 };
 
+const answersAddedOf = (record) =>
+  Boolean(record && ((record.answers && record.answers.length) || record.answeredAt));
+
 const attachPeep = async (resident) => {
   const peep = await PeepRecord.findOne({ residentId: resident._id })
-    .select("_id reviewDueAt consentStatus")
+    .select("_id reviewDueAt consentStatus peepLevel status score answeredAt answers")
     .lean();
   return toPublicResident(resident, {
     peep: peep
       ? {
           _id: peep._id,
+          recorded: true,
+          answersAdded: answersAddedOf(peep),
+          status: peep.status,
+          level: peep.peepLevel,
+          score: peep.score,
           reviewDueAt: peep.reviewDueAt,
           consentStatus: peep.consentStatus,
         }
-      : null,
+      : { recorded: false, answersAdded: false },
   });
 };
 
@@ -240,10 +251,60 @@ const listResidents = async ({
       },
     },
     {
+      $lookup: {
+        from: PeepRecord.collection.name,
+        localField: "_id",
+        foreignField: "residentId",
+        pipeline: [
+          {
+            $project: {
+              _id: 1,
+              reviewDueAt: 1,
+              consentStatus: 1,
+              peepLevel: 1,
+              status: 1,
+              score: 1,
+              answersAdded: {
+                $gt: [{ $size: { $ifNull: ["$answers", []] } }, 0],
+              },
+            },
+          },
+          { $limit: 1 },
+        ],
+        as: "_peep",
+      },
+    },
+    {
+      $addFields: {
+        peep: {
+          $let: {
+            vars: { p: { $arrayElemAt: ["$_peep", 0] } },
+            in: {
+              $cond: [
+                { $ifNull: ["$$p._id", false] },
+                {
+                  _id: "$$p._id",
+                  recorded: true,
+                  answersAdded: "$$p.answersAdded",
+                  status: "$$p.status",
+                  level: "$$p.peepLevel",
+                  score: "$$p.score",
+                  reviewDueAt: "$$p.reviewDueAt",
+                  consentStatus: "$$p.consentStatus",
+                },
+                { recorded: false, answersAdded: false },
+              ],
+            },
+          },
+        },
+      },
+    },
+    {
       $project: {
         visitorPasscodeHash: 0,
         ...(showPasscode ? {} : { visitorPasscodeEncrypted: 0 }),
         _branch: 0,
+        _peep: 0,
       },
     },
   ];
@@ -403,6 +464,7 @@ const createResident = async ({
   roomNumber,
   careLevel,
   admissionStatus,
+  admittedAt,
   visitorPasscode,
   photographyConsent,
   peep,
@@ -422,6 +484,12 @@ const createResident = async ({
 
   const status =
     parseAdmissionStatus(admissionStatus) || AdmissionStatus.ADMITTED;
+  const parsedAdmittedAt =
+    status === AdmissionStatus.ADMITTED
+      ? admittedAt === undefined
+        ? new Date()
+        : await resolveAdmittedAt({ admittedAt, branch })
+      : null;
 
   const payload = {
     organizationId: branch.organizationId,
@@ -432,7 +500,7 @@ const createResident = async ({
     photoUrl: photoUrl || "",
     roomNumber: String(roomNumber).trim(),
     admissionStatus: status,
-    admittedAt: status === AdmissionStatus.ADMITTED ? new Date() : null,
+    admittedAt: parsedAdmittedAt,
     qrToken: await generateQrToken(),
     photographyConsent:
       photographyConsent === undefined
@@ -459,6 +527,7 @@ const createResident = async ({
         resident,
         input: peepInput,
         session,
+        actorId: actor?._id,
       });
     });
   } else {
@@ -482,6 +551,7 @@ const updateResident = async ({
   roomNumber,
   careLevel,
   admissionStatus,
+  admittedAt,
   branchId,
   photographyConsent,
   peep,
@@ -526,10 +596,17 @@ const updateResident = async ({
     update.admissionStatus = parseAdmissionStatus(admissionStatus);
     if (
       update.admissionStatus === AdmissionStatus.ADMITTED &&
-      resident.admissionStatus !== AdmissionStatus.ADMITTED
+      resident.admissionStatus !== AdmissionStatus.ADMITTED &&
+      admittedAt === undefined
     ) {
       update.admittedAt = new Date();
     }
+  }
+  if (admittedAt !== undefined) {
+    update.admittedAt = await resolveAdmittedAt({
+      admittedAt,
+      branchId: branchId || resident.branchId,
+    });
   }
   if (branchId !== undefined) {
     const { branch } = await loadBranch({
@@ -565,6 +642,7 @@ const updateResident = async ({
         resident: saved,
         input: peepInput,
         session,
+        actorId: actor?._id,
       });
     });
   } else {
@@ -682,6 +760,34 @@ const parseDate = (value, key) => {
   return date;
 };
 
+const timezoneOf = (branch) => branch?.timezone || DEFAULT_TZ;
+
+const parseAdmittedAt = (value, timezone) => {
+  if (value == null || value === "") return null;
+  const tz = timezone || DEFAULT_TZ;
+  const raw = String(value).trim();
+  const parsed = DATE_ONLY.test(raw)
+    ? moment.tz(raw, "YYYY-MM-DD", true, tz)
+    : moment.tz(raw, moment.ISO_8601, true, tz);
+  if (!parsed.isValid()) throw new AppError("invalid_admitted_at", 400);
+  if (parsed.clone().startOf("day").isBefore(moment.tz(tz).startOf("day"))) {
+    throw new AppError("admitted_at_in_the_past", 400);
+  }
+  return parsed.toDate();
+};
+
+const resolveAdmittedAt = async ({ admittedAt, branch, branchId }) => {
+  if (admittedAt === undefined) return undefined;
+  let tz = timezoneOf(branch);
+  if (!branch && branchId) {
+    const site = await Branch.findById(branchId).select("timezone").lean();
+    tz = timezoneOf(site);
+  }
+  const parsed = parseAdmittedAt(admittedAt, tz);
+  if (parsed == null) throw new AppError("invalid_admitted_at", 400);
+  return parsed;
+};
+
 const parseDischargeReason = (value) => {
   const reason = String(value ?? "").trim();
   if (!Object.values(ResidentDischargeReason).includes(reason)) {
@@ -692,7 +798,10 @@ const parseDischargeReason = (value) => {
 
 const toPeep = (record) => ({
   recorded: Boolean(record),
+  answersAdded: answersAddedOf(record),
+  status: record?.status || null,
   level: record?.peepLevel || null,
+  score: record?.score ?? null,
   mobility: record?.mobilityNotes || "",
   equipment: record?.equipmentRequired || "",
   assistance: record?.assistanceRequired || "",
@@ -703,7 +812,7 @@ const loadPeepByResident = async (residents) => {
     residentId: { $in: residents.map((resident) => resident._id) },
   })
     .select(
-      "residentId peepLevel mobilityNotes equipmentRequired assistanceRequired",
+      "residentId peepLevel mobilityNotes equipmentRequired assistanceRequired status score answeredAt answers",
     )
     .lean();
   return new Map(records.map((record) => [String(record.residentId), record]));

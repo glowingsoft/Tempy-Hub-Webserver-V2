@@ -688,6 +688,12 @@ const isOpenVisibleToStaff = (shift, profile) =>
   (shift.visibility === ShiftVisibility.ORGANIZATION ||
     String(shift.branchId) === String(profile.branchId));
 
+const assertShiftHasNotStarted = (shift) => {
+  if (new Date(shift.startsAt) <= new Date()) {
+    throw new AppError("shift_starts_in_past", 400);
+  }
+};
+
 const getMyShift = async ({ userId, organizationId, shiftId }) => {
   const profile = await requireStaffProfile(userId, organizationId);
   const shift = await getShiftOrThrow(shiftId, organizationId);
@@ -911,7 +917,18 @@ const listOpenShifts = async ({
     claimTab ? claimedOpenShiftIds(profile._id) : [],
   ]);
   const startsAtRange = startsAtQueryRange(from, to, tz);
-  if (startsAtRange) match.startsAt = startsAtRange;
+  if (claimTab !== "claimed") {
+    const now = new Date();
+    match.startsAt = {
+      $gte:
+        startsAtRange?.$gte && startsAtRange.$gte > now
+          ? startsAtRange.$gte
+          : now,
+    };
+    if (startsAtRange?.$lte) match.startsAt.$lte = startsAtRange.$lte;
+  } else if (startsAtRange) {
+    match.startsAt = startsAtRange;
+  }
 
   if (claimTab === "claimed") {
     if (!claimedIds.length) {
@@ -988,6 +1005,8 @@ const createClaim = async ({ userId, organizationId, shiftId, note }) => {
     }
     throw new AppError("shift_not_visible", 403);
   }
+
+  assertShiftHasNotStarted(shift);
 
   const existing = await ShiftClaim.findOne({
     shiftId,
@@ -1199,6 +1218,8 @@ const approveClaim = async ({
   });
 
   if (!shift) throw new AppError("shift_not_open", 400);
+
+  assertShiftHasNotStarted(shift);
 
   const standing = await actorStanding(actor, organizationId);
   await assertMayApproveForStaff({

@@ -43,6 +43,7 @@ const visitorAccountInvitationController = require("../controllers/visitorAccoun
 const residentMediaController = require("../controllers/residentMediaController");
 const floorPlanController = require("../controllers/floorPlanController");
 const peepRecordController = require("../controllers/peepRecordController");
+const peepQuestionController = require("../controllers/peepQuestionController");
 const kioskWidgetController = require("../controllers/kioskWidgetController");
 const documentController = require("../controllers/documentController");
 const requirementController = require("../controllers/requirementController");
@@ -820,6 +821,41 @@ scoped.post(
   requireModule(ModuleSlug.PEEP_FLOOR_PLAN),
   requirePermission(PEEP_MANAGE),
   floorPlanController.createFloorPlan,
+);
+
+scoped.get(
+  "/peep-questions",
+  requireModule(ModuleSlug.PEEP_FLOOR_PLAN),
+  requirePermission(PEEP_VIEW),
+  peepQuestionController.listPeepQuestions,
+);
+scoped.put(
+  "/peep-questions",
+  requireRoles(MANAGERS),
+  requireModule(ModuleSlug.PEEP_FLOOR_PLAN),
+  requirePermission(PEEP_MANAGE),
+  peepQuestionController.savePeepQuestions,
+);
+scoped.post(
+  "/peep-questions",
+  requireRoles(MANAGERS),
+  requireModule(ModuleSlug.PEEP_FLOOR_PLAN),
+  requirePermission(PEEP_MANAGE),
+  peepQuestionController.createPeepQuestion,
+);
+scoped.patch(
+  "/peep-questions/:questionId",
+  requireRoles(MANAGERS),
+  requireModule(ModuleSlug.PEEP_FLOOR_PLAN),
+  requirePermission(PEEP_MANAGE),
+  peepQuestionController.updatePeepQuestion,
+);
+scoped.delete(
+  "/peep-questions/:questionId",
+  requireRoles(MANAGERS),
+  requireModule(ModuleSlug.PEEP_FLOOR_PLAN),
+  requirePermission(PEEP_MANAGE),
+  peepQuestionController.deletePeepQuestion,
 );
 
 scoped.get(

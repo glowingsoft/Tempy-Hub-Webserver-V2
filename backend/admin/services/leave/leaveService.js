@@ -869,7 +869,7 @@ const listMyLeaveRequests = async ({
       page,
       limit,
       skip,
-      sort: { startDate: -1 },
+      sort: { createdAt: -1, _id: -1 },
       extraFacets: {
         ...leaveStatusCountFacets(countMatch),
         ...leaveYearScoreFacets(profile._id, start, end),
@@ -1192,7 +1192,7 @@ const listLeaveRequests = async ({
     page,
     limit,
     skip,
-    sort: { startDate: -1 },
+    sort: { createdAt: -1, _id: -1 },
     extraFacets: leaveStatusCountFacets(countMatch),
   });
 

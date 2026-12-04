@@ -10,7 +10,12 @@ const {
   CareLevel,
   MembershipRole,
   PeepConsentStatus,
+  PeepRecordStatus,
 } = require("@models/domainEnums");
+const {
+  buildPeepAnswers,
+  parsePeepRecordStatus,
+} = require("./peepQuestionService");
 const { facetCount, countsFromGroupRows } = require("@utils/paginate");
 const { generateMeta } = require("@utils/responseUtil");
 const {
@@ -101,6 +106,35 @@ const parsePeepFields = (input) => {
   return fields;
 };
 
+const applyPeepAssessment = async ({
+  organizationId,
+  input,
+  actorId,
+  existing,
+}) => {
+  const updates = {};
+  const status = parsePeepRecordStatus(input.status);
+  if (status) updates.status = status;
+  if (input.zone !== undefined) updates.zone = String(input.zone || "").trim();
+  if (input.answers === undefined) return updates;
+
+  const requireAll =
+    (status || existing?.status) === PeepRecordStatus.COMPLETED;
+  const built = await buildPeepAnswers({
+    organizationId,
+    answers: input.answers,
+    actorId,
+    existingAnswers: existing?.answers,
+    requireAll,
+  });
+  updates.answers = built.answers;
+  updates.score = built.score;
+  updates.answeredByUserId = actorId || null;
+  updates.answeredAt = new Date();
+  if (!input.peepLevel && built.peepLevel) updates.peepLevel = built.peepLevel;
+  return updates;
+};
+
 const parseNewPeepFields = (input) => {
   const fields = parsePeepFields(input);
   return {
@@ -181,6 +215,9 @@ const recordShapeStages = [
       roomNumber: "$resident.roomNumber",
       floorPlanId: "$pin.floorPlanId",
       floor: "$pin.floorPlan.name",
+      answersAdded: {
+        $gt: [{ $size: { $ifNull: ["$answers", []] } }, 0],
+      },
     },
   },
   { $project: { _resident: 0, _branch: 0, _pin: 0 } },
@@ -359,11 +396,20 @@ const createPeepRecord = async ({
   }
   await assertBranchInOrganization(resident.branchId, organizationId);
 
-  const fields = parseNewPeepFields(input);
+  const assessment = await applyPeepAssessment({
+    organizationId,
+    input,
+    actorId: actor?._id,
+  });
+  const fields = parseNewPeepFields({
+    ...input,
+    peepLevel: input.peepLevel || assessment.peepLevel,
+  });
 
   try {
     const created = await PeepRecord.create({
       ...fields,
+      ...assessment,
       organizationId,
       residentId: resident._id,
       branchId: resident.branchId,
@@ -393,7 +439,15 @@ const updatePeepRecord = async ({
     manage: true,
   });
 
-  const updates = parsePeepFields(input);
+  const updates = {
+    ...parsePeepFields(input),
+    ...(await applyPeepAssessment({
+      organizationId,
+      input,
+      actorId: actor?._id,
+      existing,
+    })),
+  };
   if (Object.keys(updates).length) {
     Object.assign(existing, updates);
     await existing.save();
@@ -406,14 +460,30 @@ const updatePeepRecord = async ({
  * Saves the PEEP sent with a resident, in that resident's transaction: updates the
  * resident's record, or creates it. Fields that were not sent stay as they are.
  */
-const savePeepForResident = async ({ standing, resident, input, session }) => {
+const savePeepForResident = async ({
+  standing,
+  resident,
+  input,
+  session,
+  actorId,
+}) => {
   assertMayManageStaff(standing, resident.branchId);
 
   const existing = await PeepRecord.findOne({ residentId: resident._id }).session(
     session,
   );
+  const assessment = await applyPeepAssessment({
+    organizationId: resident.organizationId,
+    input,
+    actorId,
+    existing,
+  });
   if (existing) {
-    existing.set({ ...parsePeepFields(input), branchId: resident.branchId });
+    existing.set({
+      ...parsePeepFields(input),
+      ...assessment,
+      branchId: resident.branchId,
+    });
     await existing.save({ session });
     return existing.toObject();
   }
@@ -425,7 +495,11 @@ const savePeepForResident = async ({ standing, resident, input, session }) => {
     const [created] = await PeepRecord.create(
       [
         {
-          ...parseNewPeepFields(input),
+          ...parseNewPeepFields({
+            ...input,
+            peepLevel: input.peepLevel || assessment.peepLevel,
+          }),
+          ...assessment,
           organizationId: resident.organizationId,
           residentId: resident._id,
           branchId: resident.branchId,

@@ -10,8 +10,8 @@ const mapMulterError = (res, err) => {
       return sendResponse({
         res,
         statusCode: 413,
-        translationKey: "file_upload",
-        values: { errorMessage: "Request Entity Too large" },
+        translationKey: "file_too_large",
+        values: { maxMb: 5 },
       });
     }
     if (

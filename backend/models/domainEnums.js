@@ -319,6 +319,22 @@ const PeepConsentStatus = {
   MCA_BI: "mcaBi",
 };
 
+const PeepQuestionType = {
+  TEXT: "text",
+  SINGLE_SELECT: "singleSelect",
+  MULTI_SELECT: "multiSelect",
+};
+
+const PeepQuestionSource = {
+  SYSTEM: "system",
+  CUSTOM: "custom",
+};
+
+const PeepRecordStatus = {
+  DRAFT: "draft",
+  COMPLETED: "completed",
+};
+
 const ExternalPersonType = {
   VISITOR: "visitor",
   CONTRACTOR: "contractor",
@@ -634,6 +650,9 @@ module.exports = {
   CareLevel,
   ResidentDischargeReason,
   PeepConsentStatus,
+  PeepQuestionType,
+  PeepQuestionSource,
+  PeepRecordStatus,
   ExternalPersonType,
   BadgeType,
   InvitationStatus,

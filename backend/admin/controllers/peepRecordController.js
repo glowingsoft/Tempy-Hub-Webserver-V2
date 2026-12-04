@@ -111,6 +111,9 @@ const createPeepRecord = async (req, res) => {
       responsibleStaff: req.body.responsibleStaff,
       reviewDueAt: req.body.reviewDueAt,
       consentStatus: req.body.consentStatus,
+      status: req.body.status,
+      zone: req.body.zone,
+      answers: req.body.answers,
     });
 
     return sendResponse({
@@ -143,6 +146,9 @@ const updatePeepRecord = async (req, res) => {
       mobilityNotes: req.body.mobilityNotes,
       assistanceRequired: req.body.assistanceRequired,
       evacuationStrategy: req.body.evacuationStrategy,
+      status: req.body.status,
+      zone: req.body.zone,
+      answers: req.body.answers,
     });
 
     return sendResponse({

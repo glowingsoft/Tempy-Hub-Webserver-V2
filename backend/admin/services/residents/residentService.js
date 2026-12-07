@@ -36,6 +36,7 @@ const {
   revokeResidentInvitations,
 } = require("@adminServices/visitors/accountInvitationToken");
 const { savePeepForResident } = require("@adminServices/peep/peepRecordService");
+const { listPeepQuestions } = require("@adminServices/peep/peepQuestionService");
 const { inTransaction } = require("@appServices/family/familyLinkActions");
 const { encryptPasscode, decryptPasscode } = require("./residentPasscodeCrypto");
 
@@ -149,23 +150,32 @@ const loadBranch = async ({ actor, organizationId, branchId, manage }) => {
 const answersAddedOf = (record) =>
   Boolean(record && ((record.answers && record.answers.length) || record.answeredAt));
 
-const attachPeep = async (resident) => {
-  const peep = await PeepRecord.findOne({ residentId: resident._id })
-    .select("_id reviewDueAt consentStatus peepLevel status score answeredAt answers")
-    .lean();
+const questionsForOrg = async (actor, organizationId) => {
+  if (!actor || !organizationId) return [];
+  return listPeepQuestions({ actor, organizationId });
+};
+
+const toDetailPeep = (record, questions = []) => {
+  if (!record) {
+    return { recorded: false, answersAdded: false, questions };
+  }
+  const { __v, ...rest } = record;
+  return {
+    ...rest,
+    recorded: true,
+    answersAdded: answersAddedOf(record),
+    level: record.peepLevel ?? null,
+    questions,
+  };
+};
+
+const attachPeep = async (resident, actor) => {
+  const [peep, questions] = await Promise.all([
+    PeepRecord.findOne({ residentId: resident._id }).lean(),
+    questionsForOrg(actor, resident.organizationId),
+  ]);
   return toPublicResident(resident, {
-    peep: peep
-      ? {
-          _id: peep._id,
-          recorded: true,
-          answersAdded: answersAddedOf(peep),
-          status: peep.status,
-          level: peep.peepLevel,
-          score: peep.score,
-          reviewDueAt: peep.reviewDueAt,
-          consentStatus: peep.consentStatus,
-        }
-      : { recorded: false, answersAdded: false },
+    peep: toDetailPeep(peep, questions),
   });
 };
 
@@ -184,6 +194,86 @@ const withPasscode = ({ visitorPasscodeEncrypted, ...resident }) => ({
   visitorPasscode: readPasscode(visitorPasscodeEncrypted),
 });
 
+const LIST_SORTS = new Set(["roomNumber", "name", "createdAt"]);
+
+const roomSortFieldsStage = {
+  $addFields: {
+    _roomFloor: {
+      $convert: {
+        input: {
+          $let: {
+            vars: {
+              found: {
+                $regexFind: {
+                  input: {
+                    $toUpper: {
+                      $trim: { input: { $ifNull: ["$roomNumber", ""] } },
+                    },
+                  },
+                  regex: /^\D*(\d+)/,
+                },
+              },
+            },
+            in: { $arrayElemAt: ["$$found.captures", 0] },
+          },
+        },
+        to: "int",
+        onError: 0,
+        onNull: 0,
+      },
+    },
+    _roomSuffix: {
+      $let: {
+        vars: {
+          raw: {
+            $toUpper: {
+              $trim: { input: { $ifNull: ["$roomNumber", ""] } },
+            },
+          },
+        },
+        in: {
+          $let: {
+            vars: {
+              found: {
+                $regexFind: { input: "$$raw", regex: /^\D*\d+(.*)$/ },
+              },
+            },
+            in: {
+              $ifNull: [{ $arrayElemAt: ["$$found.captures", 0] }, "$$raw"],
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+const parseListSort = (sort, order) => {
+  const key =
+    sort == null || String(sort).trim() === ""
+      ? "roomNumber"
+      : String(sort).trim();
+  if (!LIST_SORTS.has(key)) throw new AppError("invalid_sort", 400);
+  const dirRaw =
+    order == null || String(order).trim() === ""
+      ? "asc"
+      : String(order).trim().toLowerCase();
+  if (dirRaw !== "asc" && dirRaw !== "desc") {
+    throw new AppError("invalid_order", 400);
+  }
+  const dir = dirRaw === "desc" ? -1 : 1;
+  if (key === "roomNumber") {
+    return {
+      sort: { _roomFloor: dir, _roomSuffix: dir, name: 1, _id: 1 },
+      afterMatchStages: [roomSortFieldsStage],
+    };
+  }
+  if (key === "name") {
+    return { sort: { name: dir, _id: 1 }, afterMatchStages: [] };
+  }
+  return { sort: { createdAt: dir, _id: dir }, afterMatchStages: [] };
+};
+
 const listResidents = async ({
   actor,
   organizationId,
@@ -193,6 +283,8 @@ const listResidents = async ({
   branchId,
   admissionStatus,
   keyword,
+  sort,
+  order,
 }) => {
   const standing = await actorStanding(actor, organizationId);
   assertMayAccessResidents(standing, scopeBranchFilter(standing, branchId));
@@ -305,16 +397,21 @@ const listResidents = async ({
         ...(showPasscode ? {} : { visitorPasscodeEncrypted: 0 }),
         _branch: 0,
         _peep: 0,
+        _roomFloor: 0,
+        _roomSuffix: 0,
       },
     },
   ];
 
+  const listingSort = parseListSort(sort, order);
   const { data, meta, result } = await paginateWithFacet({
     model: Resident,
     match,
     page,
     limit,
     skip,
+    sort: listingSort.sort,
+    afterMatchStages: listingSort.afterMatchStages,
     extraDataStages: branchLookup,
     extraFacets: {
       admittedCount: [
@@ -421,7 +518,7 @@ const getResident = async ({ actor, organizationId, residentId }) => {
   });
   const [branch, withPeep, family] = await Promise.all([
     Branch.findById(resident.branchId).select("_id name code").lean(),
-    attachPeep(resident),
+    attachPeep(resident, actor),
     familyDetail(resident),
   ]);
   return { ...withPeep, branch: branchSummary(branch), family };
@@ -534,8 +631,9 @@ const createResident = async ({
     resident = await Resident.create(payload);
   }
 
+  const questions = await questionsForOrg(actor, branch.organizationId);
   return toPublicResident(resident.toObject(), {
-    peep: savedPeep,
+    peep: toDetailPeep(savedPeep, questions),
     branch: branchSummary(branch),
   });
 };
@@ -652,9 +750,10 @@ const updateResident = async ({
   const branch = await Branch.findById(saved.branchId)
     .select("_id name code")
     .lean();
+  const questions = await questionsForOrg(actor, organizationId);
   const withPeep = savedPeep
-    ? toPublicResident(saved, { peep: savedPeep })
-    : await attachPeep(saved);
+    ? toPublicResident(saved, { peep: toDetailPeep(savedPeep, questions) })
+    : await attachPeep(saved, actor);
   return { ...withPeep, branch: branchSummary(branch) };
 };
 
@@ -906,6 +1005,8 @@ const listManagerResidents = async ({
   page,
   limit,
   skip,
+  sort,
+  order,
 }) => {
   const standing = await actorStanding(actor, organizationId);
   const scopedBranchId = scopeBranchFilter(standing, branchId);
@@ -927,13 +1028,16 @@ const listManagerResidents = async ({
   if (activeTab === "restricted") match.restricted = true;
   if (activeTab === "out") match.isOut = true;
 
+  const listingSort = parseListSort(sort, order);
   const { data, meta, result } = await paginateWithFacet({
     model: Resident,
     match,
     page,
     limit,
     skip,
-    sort: { name: 1 },
+    sort: listingSort.sort,
+    afterMatchStages: listingSort.afterMatchStages,
+    extraDataStages: [{ $project: { _roomFloor: 0, _roomSuffix: 0 } }],
     extraFacets: {
       allCount: [{ $match: countMatch }, { $count: "count" }],
       restrictedCount: [

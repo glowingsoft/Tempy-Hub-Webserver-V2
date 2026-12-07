@@ -883,6 +883,12 @@ scoped.get(
   requirePermission(PEEP_VIEW),
   peepRecordController.getPeepRecordByResident,
 );
+scoped.get(
+  "/residents/:residentId/peep-history",
+  requireModule(ModuleSlug.PEEP_FLOOR_PLAN),
+  requirePermission(PEEP_VIEW),
+  peepRecordController.listPeepHistory,
+);
 
 const CATEGORY_MANAGERS = [...MANAGERS, MembershipRole.LINE_MANAGER];
 

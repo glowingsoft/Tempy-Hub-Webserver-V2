@@ -688,6 +688,7 @@
   "invalid_peep": "PEEP must be an object",
   "invalid_peep_date": "PEEP date is not valid",
   "invalid_peep_consent_status": "Consent status is not valid",
+  "invalid_peep_audit_entity": "History filter must be peep or pin",
   "peep_record_created_successfully": "PEEP record created successfully",
   "peep_record_updated_successfully": "PEEP record updated successfully",
   "invalid_message_text": "Write a message of up to {max} characters",

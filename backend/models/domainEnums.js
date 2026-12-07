@@ -335,6 +335,17 @@ const PeepRecordStatus = {
   COMPLETED: "completed",
 };
 
+const PeepAuditEntity = {
+  PEEP: "peep",
+  PIN: "pin",
+};
+
+const PeepAuditAction = {
+  CREATED: "created",
+  UPDATED: "updated",
+  REMOVED: "removed",
+};
+
 const ExternalPersonType = {
   VISITOR: "visitor",
   CONTRACTOR: "contractor",
@@ -653,6 +664,8 @@ module.exports = {
   PeepQuestionType,
   PeepQuestionSource,
   PeepRecordStatus,
+  PeepAuditEntity,
+  PeepAuditAction,
   ExternalPersonType,
   BadgeType,
   InvitationStatus,

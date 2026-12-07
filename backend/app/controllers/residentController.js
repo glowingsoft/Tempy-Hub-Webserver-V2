@@ -38,6 +38,8 @@ const listResidents = respond("data_fetched_successfully", (req) =>
     tab: req.query.tab,
     admissionStatus: req.query.admissionStatus,
     keyword: req.query.keyword,
+    sort: req.query.sort,
+    order: req.query.order,
     ...parsePaginationParams(req),
   }),
 );

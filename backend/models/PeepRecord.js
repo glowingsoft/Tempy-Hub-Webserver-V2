@@ -50,8 +50,8 @@ const peepRecordSchema = new mongoose.Schema(
     },
     peepLevel: {
       type: String,
-      enum: Object.values(CareLevel),
-      required: true,
+      enum: [...Object.values(CareLevel), null],
+      default: null,
     },
     supportNeeds: { type: String, default: "" },
     primaryRoute: { type: String, default: "" },

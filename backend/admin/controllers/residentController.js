@@ -58,6 +58,8 @@ const listResidents = async (req, res) => {
       branchId: req.query.branchId,
       admissionStatus: req.query.admissionStatus,
       keyword: req.query.keyword,
+      sort: req.query.sort,
+      order: req.query.order,
     });
 
     return sendResponse({

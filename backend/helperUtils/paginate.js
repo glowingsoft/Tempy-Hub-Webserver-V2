@@ -68,10 +68,11 @@ const paginateWithFacet = async ({
   sort = { createdAt: -1 },
   applyLimit = true,
   preStages = [],
+  afterMatchStages = [],
   extraDataStages = [],
   extraFacets = {},
 }) => {
-  const sortAndPage = [{ $sort: sort }];
+  const sortAndPage = [...afterMatchStages, { $sort: sort }];
   if (applyLimit) {
     sortAndPage.push({ $skip: skip }, { $limit: limit });
   }

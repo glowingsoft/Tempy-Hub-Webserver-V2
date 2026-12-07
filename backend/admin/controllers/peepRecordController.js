@@ -4,6 +4,7 @@ const {
   parsePaginationParams,
 } = require("@utils/responseUtil");
 const peepRecordService = require("@adminServices/peep/peepRecordService");
+const peepAuditService = require("@adminServices/peep/peepAuditService");
 const { handleServiceError } = require("@services/_errors/handleServiceError");
 
 const listPeepRecords = async (req, res) => {
@@ -93,6 +94,31 @@ const getPeepRecordByResident = async (req, res) => {
   }
 };
 
+const listPeepHistory = async (req, res) => {
+  if (!validateParams(req, res, { objectIdFields: ["residentId"] })) return;
+  try {
+    const { page, limit, skip } = parsePaginationParams(req);
+    const { data, meta } = await peepAuditService.listPeepHistory({
+      actor: req.user,
+      organizationId: req.orgId,
+      residentId: req.params.residentId,
+      entity: req.query.entity,
+      page,
+      limit,
+      skip,
+    });
+    return sendResponse({
+      res,
+      statusCode: 200,
+      translationKey: "data_fetched_successfully",
+      data,
+      meta,
+    });
+  } catch (error) {
+    return handleServiceError(res, error, "some_thing_went_wrong");
+  }
+};
+
 const createPeepRecord = async (req, res) => {
   if (!validateParams(req, res, { formFields: ["residentId", "peepLevel"] })) {
     return;
@@ -167,6 +193,7 @@ module.exports = {
   getPeepFloorSummary,
   getPeepRecord,
   getPeepRecordByResident,
+  listPeepHistory,
   createPeepRecord,
   updatePeepRecord,
 };

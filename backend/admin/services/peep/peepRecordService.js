@@ -25,6 +25,7 @@ const {
   scopeBranchFilter,
   duplicateKey,
 } = require("./floorPlanAccess");
+const { logPeepChange } = require("./peepAuditService");
 
 const toOid = (value) => {
   if (!value || !mongoose.Types.ObjectId.isValid(String(value))) {
@@ -417,6 +418,11 @@ const createPeepRecord = async ({
         ? consentStatus
         : PeepConsentStatus.CONSENT,
     });
+    await logPeepChange({
+      previous: null,
+      current: created.toObject(),
+      actorUserId: actor?._id,
+    });
     return loadShapedRecord(created._id, organizationId);
   } catch (error) {
     if (duplicateKey(error)) throw new AppError("peep_record_already_exists", 409);
@@ -439,6 +445,7 @@ const updatePeepRecord = async ({
     manage: true,
   });
 
+  const previous = existing.toObject();
   const updates = {
     ...parsePeepFields(input),
     ...(await applyPeepAssessment({
@@ -451,6 +458,11 @@ const updatePeepRecord = async ({
   if (Object.keys(updates).length) {
     Object.assign(existing, updates);
     await existing.save();
+    await logPeepChange({
+      previous,
+      current: existing.toObject(),
+      actorUserId: actor?._id,
+    });
   }
 
   return loadShapedRecord(existing._id, organizationId);
@@ -479,12 +491,19 @@ const savePeepForResident = async ({
     existing,
   });
   if (existing) {
+    const previous = existing.toObject();
     existing.set({
       ...parsePeepFields(input),
       ...assessment,
       branchId: resident.branchId,
     });
     await existing.save({ session });
+    await logPeepChange({
+      previous,
+      current: existing.toObject(),
+      actorUserId,
+      session,
+    });
     return existing.toObject();
   }
 
@@ -492,13 +511,15 @@ const savePeepForResident = async ({
     throw new AppError("resident_not_admitted", 409);
   }
   try {
+    const fields = parsePeepFields({
+      ...input,
+      peepLevel: input.peepLevel || assessment.peepLevel,
+    });
     const [created] = await PeepRecord.create(
       [
         {
-          ...parseNewPeepFields({
-            ...input,
-            peepLevel: input.peepLevel || assessment.peepLevel,
-          }),
+          ...fields,
+          reviewDueAt: fields.reviewDueAt || defaultReviewDueAt(),
           ...assessment,
           organizationId: resident.organizationId,
           residentId: resident._id,
@@ -507,6 +528,12 @@ const savePeepForResident = async ({
       ],
       { session },
     );
+    await logPeepChange({
+      previous: null,
+      current: created.toObject(),
+      actorUserId,
+      session,
+    });
     return created.toObject();
   } catch (error) {
     if (duplicateKey(error)) throw new AppError("peep_record_already_exists", 409);

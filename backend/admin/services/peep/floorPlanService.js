@@ -18,6 +18,7 @@ const {
   scopeBranchFilter,
   duplicateKey,
 } = require("./floorPlanAccess");
+const { logPinChange, PeepAuditAction } = require("./peepAuditService");
 
 const PLAN_STATUSES = ["uploaded", "notUploaded"];
 
@@ -409,8 +410,13 @@ const upsertFloorPlanPin = async ({
   }
   if (!plan._resident?.length) throw new AppError("resident_not_found", 404);
 
+  residentId = plan._resident[0]._id;
+  const previous = await FloorPlanPin.findOne({
+    floorPlanId: plan._id,
+    residentId,
+  }).lean();
   const pin = await FloorPlanPin.findOneAndUpdate(
-    { floorPlanId: plan._id, residentId: plan._resident[0]._id },
+    { floorPlanId: plan._id, residentId },
     {
       $set: {
         organizationId: plan.organizationId,
@@ -421,6 +427,11 @@ const upsertFloorPlanPin = async ({
     },
     { new: true, upsert: true }
   ).lean();
+  await logPinChange({
+    previous,
+    current: pin,
+    actorUserId: actor?._id,
+  });
 
   const [row] = await FloorPlanPin.aggregate([
     { $match: { _id: pin._id } },
@@ -444,6 +455,12 @@ const deleteFloorPlanPin = async ({
     floorPlanId: plan._id,
   }).lean();
   if (!pin) throw new AppError("floor_plan_pin_not_found", 404);
+  await logPinChange({
+    previous: pin,
+    current: null,
+    actorUserId: actor?._id,
+    action: PeepAuditAction.REMOVED,
+  });
   return pin;
 };
 

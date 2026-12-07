@@ -185,7 +185,6 @@ const SYSTEM_QUESTIONS = [
     required: false,
     sortOrder: 13,
     options: [
-      option("independent", "Independent"),
       option("low", "Low Dependency", 1),
       option("medium", "Medium Dependency", 2),
       option("high", "High Dependency", 3),

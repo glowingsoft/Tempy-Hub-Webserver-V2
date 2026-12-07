@@ -501,7 +501,7 @@ const savePeepForResident = async ({
     await logPeepChange({
       previous,
       current: existing.toObject(),
-      actorUserId,
+      actorUserId: actorId,
       session,
     });
     return existing.toObject();
@@ -531,7 +531,7 @@ const savePeepForResident = async ({
     await logPeepChange({
       previous: null,
       current: created.toObject(),
-      actorUserId,
+      actorUserId: actorId,
       session,
     });
     return created.toObject();

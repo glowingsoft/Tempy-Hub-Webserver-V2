@@ -26,7 +26,11 @@ const { Invitation } = require("@models/Invitation");
 const { EvacuationEvent } = require("@models/EvacuationEvent");
 const { AppError } = require("@services/_errors/AppError");
 const { signKioskToken } = require("@middlewares/kioskMiddleware");
-const { verifyActivationCode, issueActivationCode } = require("@adminServices/organizations/branchService");
+const {
+  assertActivationCode,
+  verifyActivationCode,
+  issueActivationCode,
+} = require("@adminServices/organizations/branchService");
 const attendanceService = require("@adminServices/attendance/attendanceService");
 const visitorInvitationService = require("@adminServices/visitors/visitorInvitationService");
 const { getActiveShiftForStaff } = require("@adminServices/rota/shiftService");
@@ -1081,6 +1085,33 @@ const resolveStaffForKiosk = async ({
   return { profile, checkInMethod };
 };
 
+const loadActiveKioskBranch = async (branchId) => {
+  const branch = await Branch.findById(branchId)
+    .select("organizationId status")
+    .lean();
+  if (!branch) throw new AppError("branch_not_found", 404);
+  if (branch.status !== BranchStatus.ACTIVE) {
+    throw new AppError("branch_not_active", 403);
+  }
+  await assertAttendanceModule(branch.organizationId);
+  return branch;
+};
+
+const previewActivationCodeForKiosk = async ({ branchId, activationCode }) => {
+  await loadActiveKioskBranch(branchId);
+  const record = await assertActivationCode({
+    branchId,
+    code: activationCode,
+  });
+  return {
+    valid: true,
+    branchId: record.branchId,
+    organizationId: record.organizationId,
+    expiresAt: record.expiresAt || null,
+    kioskId: record.kioskId || null,
+  };
+};
+
 const registerKiosk = async ({
   branchId,
   activationCode,
@@ -1091,16 +1122,7 @@ const registerKiosk = async ({
   deviceType,
   fireEvacuation,
 }) => {
-  const branch = await Branch.findById(branchId)
-    .select("organizationId status")
-    .lean();
-
-  if (!branch) throw new AppError("branch_not_found", 404);
-  if (branch.status !== BranchStatus.ACTIVE) {
-    throw new AppError("branch_not_active", 403);
-  }
-
-  await assertAttendanceModule(branch.organizationId);
+  await loadActiveKioskBranch(branchId);
 
   if (!deviceId || !String(deviceId).trim()) {
     throw new AppError("kiosk_device_id_required", 400);
@@ -1903,6 +1925,7 @@ module.exports = {
   getPendingPairing,
   confirmPairingAndClockIn,
   cancelPairing,
+  previewActivationCodeForKiosk,
   registerKiosk,
   verifyKioskAdminPin,
   getKioskSession,

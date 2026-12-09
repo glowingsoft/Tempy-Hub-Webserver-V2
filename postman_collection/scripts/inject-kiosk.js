@@ -116,6 +116,12 @@ const setupRequests = [
   req("search branches", "GET", ["app", "kiosk", "branches", "search"], {
     query: "keyword=Demo&page=1&limit=10",
   }),
+  req("verify activation code", "POST", ["app", "kiosk", "activation-code", "verify"], {
+    body: {
+      branchId: "{{branchId}}",
+      activationCode: "{{activationCode}}",
+    },
+  }),
   req("register kiosk", "POST", ["app", "kiosk", "register"], {
     test: saveKioskToken,
     body: {

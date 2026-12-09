@@ -14,6 +14,11 @@ const kioskEvacuationController = require("../controllers/kioskEvacuationControl
 const router = express.Router();
 
 const branchSearchLimiter = createRateLimiter("kiosk-branch-search", 15, 40);
+const activationCodeLimiter = createRateLimiter(
+  "kiosk-activation-code",
+  15,
+  20
+);
 const staffSearchLimiter = createRateLimiter("kiosk-staff-search", 15, 60);
 const otpLimiter = createRateLimiter("kiosk-check-in-otp", 15, 20);
 const emergencyPinLimiter = createRateLimiter("kiosk-emergency-pin", 15, 20);
@@ -22,6 +27,11 @@ router.get(
   "/branches/search",
   branchSearchLimiter,
   kioskController.searchBranches
+);
+router.post(
+  "/activation-code/verify",
+  activationCodeLimiter,
+  kioskController.verifyActivationCode
 );
 router.post("/register", kioskController.register);
 router.post("/session", kioskController.verifyAdminPin);

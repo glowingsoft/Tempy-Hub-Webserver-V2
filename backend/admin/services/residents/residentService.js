@@ -5,6 +5,8 @@ const mongoose = require("mongoose");
 const { Resident } = require("@models/Resident");
 const { Branch } = require("@models/Branch");
 const { PeepRecord } = require("@models/PeepRecord");
+const { FloorPlan } = require("@models/FloorPlan");
+const { FloorPlanPin } = require("@models/FloorPlanPin");
 const { FamilyMember } = require("@models/FamilyMember");
 const { User } = require("@models/UserModel");
 const { paginateWithFacet, keywordOr, facetCount } = require("@utils/paginate");
@@ -251,12 +253,14 @@ const roomSortFieldsStage = {
 const parseListSort = (sort, order) => {
   const key =
     sort == null || String(sort).trim() === ""
-      ? "roomNumber"
+      ? "createdAt"
       : String(sort).trim();
   if (!LIST_SORTS.has(key)) throw new AppError("invalid_sort", 400);
   const dirRaw =
     order == null || String(order).trim() === ""
-      ? "asc"
+      ? key === "createdAt"
+        ? "desc"
+        : "asc"
       : String(order).trim().toLowerCase();
   if (dirRaw !== "asc" && dirRaw !== "desc") {
     throw new AppError("invalid_order", 400);
@@ -510,18 +514,49 @@ const familyDetail = async (resident) => {
   };
 };
 
+const loadFloorForResident = async (residentId) => {
+  const [pin] = await FloorPlanPin.aggregate([
+    { $match: { residentId } },
+    { $sort: { updatedAt: -1 } },
+    { $limit: 1 },
+    {
+      $lookup: {
+        from: FloorPlan.collection.name,
+        localField: "floorPlanId",
+        foreignField: "_id",
+        pipeline: [{ $project: { name: 1 } }],
+        as: "_plan",
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        floorPlanId: 1,
+        floorName: {
+          $ifNull: [{ $arrayElemAt: ["$_plan.name", 0] }, ""],
+        },
+      },
+    },
+  ]);
+  return {
+    floorPlanId: pin?.floorPlanId || null,
+    floorName: pin?.floorName || "",
+  };
+};
+
 const getResident = async ({ actor, organizationId, residentId }) => {
   const { resident } = await requireResidentInOrg({
     actor,
     organizationId,
     residentId,
   });
-  const [branch, withPeep, family] = await Promise.all([
+  const [branch, withPeep, family, floor] = await Promise.all([
     Branch.findById(resident.branchId).select("_id name code").lean(),
     attachPeep(resident, actor),
     familyDetail(resident),
+    loadFloorForResident(resident._id),
   ]);
-  return { ...withPeep, branch: branchSummary(branch), family };
+  return { ...withPeep, branch: branchSummary(branch), family, ...floor };
 };
 
 const applyPasscodeFields = async (payload, visitorPasscode) => {

@@ -20,6 +20,7 @@ const createBranch = async (req, res) => {
       assemblyPoint: req.body.assemblyPoint,
       carerCallPhone: req.body.carerCallPhone,
       settings: req.body.settings,
+      siteManager: req.body.siteManager,
       manager: req.body.manager,
     });
 

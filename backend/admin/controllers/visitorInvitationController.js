@@ -54,6 +54,7 @@ const listVisitorInvitations = async (req, res) => {
         skip,
         branchId: req.query.branchId,
         status: req.query.status,
+        keyword: req.query.keyword,
       });
 
     return sendResponse({

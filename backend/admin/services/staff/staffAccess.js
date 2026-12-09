@@ -35,6 +35,14 @@ const STAFF_PROFILE_ROLES = [
   MembershipRole.SITE_MANAGER,
 ];
 
+/** Role is the job title; catalog `jobTitleId` is optional. */
+const JOB_TITLE_OPTIONAL_ROLES = new Set([
+  MembershipRole.SITE_MANAGER,
+  MembershipRole.LINE_MANAGER,
+]);
+
+const roleRequiresJobTitle = (role) => !JOB_TITLE_OPTIONAL_ROLES.has(role);
+
 const isPlatformAdmin = (actor) => actor?.userType === "admin";
 
 const actorStanding = async (actor, organizationId) => {
@@ -463,6 +471,7 @@ module.exports = {
   MANAGER_ROLES,
   TEAM_APPROVER_ROLES,
   STAFF_PROFILE_ROLES,
+  roleRequiresJobTitle,
   actorStanding,
   assertMayManageStaff,
   assertMayConfigureOwnSite,

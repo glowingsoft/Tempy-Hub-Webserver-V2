@@ -9,6 +9,7 @@ const listAnnouncements = respond(
     announcementService.listAnnouncements({
       ...scope(req),
       branchId: req.query.branchId,
+      keyword: req.query.keyword,
       ...parsePaginationParams(req),
     }),
   { paged: true },

@@ -8,6 +8,12 @@ const { BranchActivationCode } = require("@models/BranchActivationCode");
 const { User } = require("@models/UserModel");
 const { Membership } = require("@models/Membership");
 const { StaffProfile } = require("@models/StaffProfile");
+const { StaffInvitation } = require("@models/StaffInvitation");
+const { sendTransactionalEmail } = require("@utils/mailer");
+const {
+  siteEmergencyPinEmailTemplate,
+  siteActivationCodeEmailTemplate,
+} = require("@utils/emailTemplates");
 const {
   paginateWithFacet,
   keywordOr,
@@ -22,6 +28,7 @@ const {
   ActivationCodeStatus,
   MembershipRole,
   ActiveInactiveStatus,
+  StaffInvitationStatus,
 } = require("@models/domainEnums");
 
 /** `randomInt` rather than `randomBytes % 10`, which biases towards 0–5. */
@@ -196,6 +203,111 @@ const buildSettings = (settings) => ({
     : {}),
 });
 
+const requireSiteManagerInvite = (siteManager) => {
+  if (!siteManager || typeof siteManager !== "object" || Array.isArray(siteManager)) {
+    throw new AppError("site_manager_required", 400);
+  }
+  const email = String(siteManager.email || "").trim().toLowerCase();
+  if (!email) throw new AppError("site_manager_email_required", 400);
+  return {
+    email,
+    name: String(siteManager.name || "").trim(),
+  };
+};
+
+const inviteSiteManagerForBranch = async ({
+  actor,
+  organizationId,
+  branchId,
+  siteManager,
+}) => {
+  const { email, name } = requireSiteManagerInvite(siteManager);
+  if (!actor) throw new AppError("auth_token_missing", 401);
+  const membershipService = require("./membershipService");
+  return membershipService.inviteMember({
+    actor,
+    organizationId,
+    email,
+    name,
+    role: MembershipRole.SITE_MANAGER,
+    branchId,
+    isBranchManager: true,
+  });
+};
+
+const loadSiteManagerRecipient = async ({ organizationId, branchId }) => {
+  const [branch, organization] = await Promise.all([
+    Branch.findOne({ _id: branchId, organizationId })
+      .select("name managerUserId")
+      .lean(),
+    Organization.findById(organizationId).select("name").lean(),
+  ]);
+  if (!branch) return null;
+
+  const context = {
+    branchName: branch.name || "",
+    organizationName: organization?.name || "",
+  };
+
+  let userId = branch.managerUserId;
+  if (!userId) {
+    const membership = await Membership.findOne({
+      organizationId,
+      branchId,
+      role: MembershipRole.SITE_MANAGER,
+      status: ActiveInactiveStatus.ACTIVE,
+    })
+      .select("userId")
+      .lean();
+    userId = membership?.userId;
+  }
+
+  if (userId) {
+    const user = await User.findById(userId).select("name email").lean();
+    if (user?.email) {
+      return { email: user.email, name: user.name || "", ...context };
+    }
+  }
+
+  const invitation = await StaffInvitation.findOne({
+    organizationId,
+    branchId,
+    role: MembershipRole.SITE_MANAGER,
+    status: StaffInvitationStatus.PENDING,
+  })
+    .select("email name")
+    .sort({ createdAt: -1 })
+    .lean();
+  if (invitation?.email) {
+    return {
+      email: invitation.email,
+      name: invitation.name || "",
+      ...context,
+    };
+  }
+
+  return null;
+};
+
+const notifySiteManager = async ({ organizationId, branchId, build }) => {
+  try {
+    const recipient = await loadSiteManagerRecipient({
+      organizationId,
+      branchId,
+    });
+    if (!recipient?.email) return;
+    const { subject, html, previewUrl } = build(recipient);
+    await sendTransactionalEmail({
+      to: recipient.email,
+      subject,
+      html,
+      previewUrl,
+    });
+  } catch (error) {
+    console.error("site_manager_notify_failed", error);
+  }
+};
+
 const applyManager = async ({ actor, organizationId, branchId, manager }) => {
   if (manager.userId) {
     await assignExistingBranchManager({
@@ -369,10 +481,14 @@ const createBranch = async ({
   assemblyPoint,
   carerCallPhone,
   settings,
+  siteManager,
   manager,
 }) => {
   const organization = await Organization.exists({ _id: organizationId });
   if (!organization) throw new AppError("organization_not_found", 404);
+
+  const managerPayload = siteManager || manager;
+  requireSiteManagerInvite(managerPayload);
 
   await assertBranchNameFree(organizationId, name);
   const code = await resolveBranchCode(requestedCode);
@@ -391,25 +507,25 @@ const createBranch = async ({
     activatedAt: new Date(),
   };
 
+  let branch;
   try {
-    const branch = await Branch.create(payload);
-    const result = branch.toObject();
-
-    if (!manager) return result;
-
-    const applied = await applyManager({
-      actor,
-      organizationId,
-      branchId: branch._id,
-      manager,
-    });
-    if (applied.managerUserId) result.managerUserId = applied.managerUserId;
-    return applied.managerInvitation
-      ? { ...result, managerInvitation: applied.managerInvitation }
-      : result;
+    branch = await Branch.create(payload);
   } catch (error) {
     const duplicate = duplicateBranchKeyError(error);
     if (duplicate) throw duplicate;
+    throw error;
+  }
+
+  try {
+    const managerInvitation = await inviteSiteManagerForBranch({
+      actor,
+      organizationId,
+      branchId: branch._id,
+      siteManager: managerPayload,
+    });
+    return { ...branch.toObject(), managerInvitation };
+  } catch (error) {
+    await Branch.deleteOne({ _id: branch._id });
     throw error;
   }
 };
@@ -755,6 +871,24 @@ const updateBranch = async ({
   }
 
   const branch = await getBranch({ branchId, organizationId });
+
+  if (emergencyPin !== undefined) {
+    await notifySiteManager({
+      organizationId,
+      branchId,
+      build: (recipient) => ({
+        subject: `Emergency PIN updated for ${recipient.branchName}`,
+        html: siteEmergencyPinEmailTemplate({
+          managerName: recipient.name,
+          organizationName: recipient.organizationName,
+          branchName: recipient.branchName,
+          pin: String(emergencyPin),
+        }),
+        previewUrl: String(emergencyPin),
+      }),
+    });
+  }
+
   return invitation ? { ...branch, managerInvitation: invitation } : branch;
 };
 
@@ -814,6 +948,22 @@ const issueActivationCode = async ({
 
   const record = await BranchActivationCode.create(payload);
 
+  await notifySiteManager({
+    organizationId,
+    branchId,
+    build: (recipient) => ({
+      subject: `Kiosk activation code for ${recipient.branchName}`,
+      html: siteActivationCodeEmailTemplate({
+        managerName: recipient.name,
+        organizationName: recipient.organizationName,
+        branchName: recipient.branchName,
+        code,
+        ttlHours,
+      }),
+      previewUrl: code,
+    }),
+  });
+
   const { codeHash, ...safe } = record.toObject();
   return { ...safe, code };
 };
@@ -865,45 +1015,85 @@ const revokeActivationCode = async ({
   return safe;
 };
 
+const toSafeActivationCode = (record) => {
+  const { codeHash, ...safe } = record.toObject();
+  return safe;
+};
+
+const persistActivationCodes = (records) =>
+  Promise.all(records.map((row) => row.save()));
+
 /**
- * Checks a code presented during device registration and consumes it on success.
- *
- * Every failure costs one of `MAX_FAILED_ATTEMPTS`; exhausting the budget locks
- * the code so a 4-digit space cannot be walked. Callers should also rate-limit
- * by IP, since locking one code does not stop an attacker moving to the next.
+ * Match a presented code against live hashes for the branch.
+ * `consume: true` marks USED (register). Preview leaves status ACTIVE.
+ * Failed guesses increment `failedAttempts` and lock at MAX_FAILED_ATTEMPTS.
  */
-const verifyActivationCode = async ({ branchId, code }) => {
+const matchActivationCode = async ({ branchId, code, consume }) => {
+  if (!/^\d{4}$/.test(String(code ?? ""))) {
+    throw new AppError("activation_code_invalid", 400);
+  }
+
   const records = await BranchActivationCode.find({
     branchId,
-    status: ActivationCodeStatus.ACTIVE,
+    status: {
+      $in: [ActivationCodeStatus.ACTIVE, ActivationCodeStatus.LOCKED],
+    },
   }).select("+codeHash");
 
   if (!records.length) throw new AppError("activation_code_not_found", 404);
 
+  const live = [];
   const now = Date.now();
+  const expired = [];
   for (const record of records) {
+    if (record.status === ActivationCodeStatus.LOCKED) continue;
     if (record.expiresAt && record.expiresAt.getTime() < now) {
       record.status = ActivationCodeStatus.EXPIRED;
-      await record.save();
+      expired.push(record);
       continue;
     }
+    live.push(record);
+  }
+  if (expired.length) await persistActivationCodes(expired);
 
-    if (!(await bcrypt.compare(String(code), record.codeHash))) continue;
-
-    record.status = ActivationCodeStatus.USED;
-    record.usedAt = new Date();
-    await record.save();
-    const { codeHash, ...safe } = record.toObject();
-    return safe;
+  if (!live.length) {
+    const anyLocked = records.some(
+      (row) => row.status === ActivationCodeStatus.LOCKED
+    );
+    if (anyLocked) throw new AppError("activation_code_locked", 400);
+    throw new AppError("activation_code_expired", 400);
   }
 
-  const stillActive = records.filter(
-    (row) => row.status === ActivationCodeStatus.ACTIVE
-  );
-  if (!stillActive.length) throw new AppError("activation_code_expired", 400);
+  for (const record of live) {
+    if (!(await bcrypt.compare(String(code), record.codeHash))) continue;
+    if (consume) {
+      record.status = ActivationCodeStatus.USED;
+      record.usedAt = new Date();
+      await record.save();
+    }
+    return toSafeActivationCode(record);
+  }
 
+  for (const record of live) {
+    record.failedAttempts = (record.failedAttempts || 0) + 1;
+    if (record.failedAttempts >= MAX_FAILED_ATTEMPTS) {
+      record.status = ActivationCodeStatus.LOCKED;
+      record.lockedAt = new Date();
+    }
+  }
+  await persistActivationCodes(live);
+
+  if (live.every((row) => row.status === ActivationCodeStatus.LOCKED)) {
+    throw new AppError("activation_code_locked", 400);
+  }
   throw new AppError("activation_code_invalid", 400);
 };
+
+const assertActivationCode = ({ branchId, code }) =>
+  matchActivationCode({ branchId, code, consume: false });
+
+const verifyActivationCode = ({ branchId, code }) =>
+  matchActivationCode({ branchId, code, consume: true });
 
 module.exports = {
   createBranch,
@@ -916,5 +1106,6 @@ module.exports = {
   issueActivationCode,
   listActivationCodes,
   revokeActivationCode,
+  assertActivationCode,
   verifyActivationCode,
 };

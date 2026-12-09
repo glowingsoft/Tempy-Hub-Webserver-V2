@@ -141,6 +141,7 @@ const attachOwnersToOrganizations = async (organizations) => {
         owner: ownerSummaryFromUser(
           userById.get(String(organization.ownerUserId))
         ),
+        ownerInvitationId: null,
       };
     }
 
@@ -150,6 +151,7 @@ const attachOwnersToOrganizations = async (organizations) => {
       owner: invitation
         ? { _id: null, name: invitation.name || "", email: invitation.email }
         : null,
+      ownerInvitationId: invitation?._id || null,
     };
   });
 };

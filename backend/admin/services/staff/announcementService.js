@@ -18,7 +18,7 @@ const {
   StaffProfileStatus,
   ActiveInactiveStatus,
 } = require("@models/domainEnums");
-const { paginateWithFacet } = require("@utils/paginate");
+const { paginateWithFacet, keywordOr } = require("@utils/paginate");
 const { AppError } = require("@services/_errors/AppError");
 const {
   resolveLiveBranchId,
@@ -439,6 +439,7 @@ const listAnnouncements = async ({
   page,
   limit,
   skip,
+  keyword,
 }) => {
   const standing = await actorStanding(actor, organizationId);
   const scopedBranchId = scopeBranchFilter(standing, branchId);
@@ -448,6 +449,11 @@ const listAnnouncements = async ({
 
   const match = { organizationId: toObjectId(organizationId) };
   if (scopedBranchId) match.branchId = toObjectId(scopedBranchId);
+
+  const keywordMatch = keywordOr(keyword, ["subject", "description", "category"], {
+    trim: true,
+  });
+  if (keywordMatch) match.$or = keywordMatch;
 
   const { result, data, meta } = await paginateWithFacet({
     model: Announcement,

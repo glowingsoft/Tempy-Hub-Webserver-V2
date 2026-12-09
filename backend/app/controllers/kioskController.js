@@ -417,6 +417,33 @@ const scanFromPhone = async (req, res) => {
 
 
 
+const verifyActivationCode = async (req, res) => {
+  if (
+    !validateParams(req, res, {
+      formFields: ["branchId", "activationCode"],
+      objectIdFields: ["branchId"],
+    })
+  ) {
+    return;
+  }
+
+  try {
+    const data = await kioskService.previewActivationCodeForKiosk({
+      branchId: req.body.branchId,
+      activationCode: req.body.activationCode,
+    });
+
+    return sendResponse({
+      res,
+      statusCode: 200,
+      translationKey: "activation_code_verified_successfully",
+      data,
+    });
+  } catch (error) {
+    return handleServiceError(res, error, "something_went_wrong");
+  }
+};
+
 const register = async (req, res) => {
 
   try {
@@ -762,6 +789,8 @@ module.exports = {
   scanFromPhone,
 
   scanFromContractor,
+
+  verifyActivationCode,
 
   register,
 

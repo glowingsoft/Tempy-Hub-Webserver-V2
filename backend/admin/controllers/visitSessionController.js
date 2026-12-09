@@ -157,6 +157,7 @@ const listVisitSessions = async (req, res) => {
       from: req.query.from,
       to: req.query.to,
       externalPersonId: req.query.externalPersonId,
+      keyword: req.query.keyword,
     });
 
     return sendResponse({

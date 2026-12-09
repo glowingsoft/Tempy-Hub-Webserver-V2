@@ -195,6 +195,11 @@ app.use(
 );
 app.get("/api-docs", (_req, res) => res.redirect(302, "/api/v1/docs"));
 
+app.use(
+  "/api/v1/email-assets",
+  express.static(path.join(__dirname, "assets/email"), { maxAge: "7d" })
+);
+
 // Fallback
 app.use((req, res) => {
   sendResponse({

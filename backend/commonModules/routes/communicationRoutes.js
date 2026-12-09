@@ -2,16 +2,16 @@
 const express = require('express');
 const auth = require('@middlewares/authMiddleware');
 const {
-  // sendEmailMailgun,
+  sendEmailAws,
+  testSendEmailSes,
   sendNotificationControllerForTesting,
 } = require('../controllers/communicationController');
 
 const router = express.Router();
 
-// Route to send email
-// router.post('/send-email-mailgun', auth, sendEmailMailgun);
+router.post('/send-email-aws', auth, sendEmailAws);
+router.post('/test-ses', auth, testSendEmailSes);
 
-// Route to send notification
 router.post('/send-notification', auth, sendNotificationControllerForTesting);
 
 module.exports = router;

@@ -498,7 +498,8 @@ async function runDBBootstrap() {
             branchId: { $ne: null },
             $or: [
                 { jobTitleId: { $ne: null } },
-                { role: "lineManager" },
+                { role: MembershipRole.LINE_MANAGER },
+                { role: MembershipRole.SITE_MANAGER },
             ],
         })
             .select(
@@ -537,6 +538,16 @@ async function runDBBootstrap() {
         );
     } catch (err) {
         console.error("❌ DB bootstrap failed", err);
+        const transient =
+            err?.name === "MongoPoolClearedError" ||
+            err?.name === "MongoNetworkError" ||
+            /ETIMEDOUT|PoolCleared|timed out/i.test(err?.message || "");
+        if (transient) {
+            console.warn(
+                "⚠️ Skipping remaining bootstrap after a Mongo network timeout; app will keep running"
+            );
+            return;
+        }
         throw err;
     }
 }

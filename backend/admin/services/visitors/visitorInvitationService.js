@@ -5,6 +5,7 @@ const { Organization } = require("@models/Organization");
 const { ExternalPerson } = require("@models/ExternalPerson");
 const {
   paginateWithFacet,
+  keywordOr,
   facetCount,
   statusTabCountFacets,
   statusTabCountsFromFacet,
@@ -274,6 +275,7 @@ const listVisitorInvitations = async ({
   skip,
   branchId,
   status,
+  keyword,
 }) => {
   const standing = await actorStanding(actor, organizationId);
   const scopedBranchId = scopeBranchFilter(standing, branchId);
@@ -283,6 +285,13 @@ const listVisitorInvitations = async ({
 
   const match = { organizationId: toObjectId(organizationId) };
   if (scopedBranchId) match.branchId = toObjectId(scopedBranchId);
+
+  const keywordMatch = keywordOr(
+    keyword,
+    ["visitorName", "visitorEmail", "inviteCode"],
+    { trim: true }
+  );
+  if (keywordMatch) match.$or = keywordMatch;
 
   const countMatch = { ...match };
   const invitationStatus = parseVisitorInvitationStatus(status);

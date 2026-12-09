@@ -487,6 +487,7 @@ const listVisitSessions = async ({
   from,
   to,
   externalPersonId,
+  keyword,
 }) => {
   const standing = await actorStanding(actor, organizationId);
   const scopedBranchId = scopeBranchFilter(standing, branchId);
@@ -521,6 +522,28 @@ const listVisitSessions = async ({
     match.checkInAt = {};
     if (fromDate) match.checkInAt.$gte = fromDate;
     if (toDate) match.checkInAt.$lte = toDate;
+  }
+
+  const sessionSearch = keywordOr(keyword, ["hostName", "purposeOfVisit"], {
+    trim: true,
+  });
+  if (sessionSearch) {
+    const personSearch = keywordOr(keyword, ["name", "email", "phone"], {
+      trim: true,
+    });
+    const people = await ExternalPerson.find({
+      branchId: { $in: branchIds },
+      $or: personSearch,
+    })
+      .select("_id")
+      .lean();
+    const clauses = [...sessionSearch];
+    if (people.length) {
+      clauses.push({
+        externalPersonId: { $in: people.map((row) => row._id) },
+      });
+    }
+    match.$or = clauses;
   }
 
   const countMatch = { ...match };

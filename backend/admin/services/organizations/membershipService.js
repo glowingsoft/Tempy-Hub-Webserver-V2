@@ -41,6 +41,7 @@ const { notifyAuthMeForUser } = require("@config/sockets/auth/authMeEmitter");
 const {
   STAFF_PROFILE_ROLES,
   assertRoleMayHaveStaffProfile,
+  roleRequiresJobTitle,
 } = require("@adminServices/staff/staffAccess");
 
 const toObjectId = (value) => new mongoose.Types.ObjectId(String(value));
@@ -724,10 +725,12 @@ const inviteMember = async ({
   }
 
   let employment = null;
-  const wantsLineManagerProfile = role === MembershipRole.LINE_MANAGER;
+  const requireJobTitle = roleRequiresJobTitle(role);
+  const managerUsesRoleAsTitle =
+    STAFF_PROFILE_ROLES.includes(role) && !requireJobTitle;
   const hasEmploymentFields =
     jobTitleId || departmentIds?.length || reportsToStaffId || startDate || employeeCode;
-  if (wantsLineManagerProfile || hasEmploymentFields) {
+  if (hasEmploymentFields || (managerUsesRoleAsTitle && scopedBranchId)) {
     if (role === MembershipRole.OWNER) {
       throw new AppError("owner_cannot_be_branch_scoped", 400);
     }
@@ -741,7 +744,7 @@ const inviteMember = async ({
       reportsToStaffId,
       startDate,
       employeeCode,
-      requireJobTitle: !wantsLineManagerProfile,
+      requireJobTitle,
     });
   }
 
@@ -1027,8 +1030,9 @@ const updateInvitation = async ({
     nextEmployeeCode;
 
   if (employmentTouched && mayHaveStaffProfile) {
-    const lineManagerProfile = nextRole === MembershipRole.LINE_MANAGER;
-    if (hasEmployment || lineManagerProfile) {
+    const requireJobTitle = roleRequiresJobTitle(nextRole);
+    const managerUsesRoleAsTitle = !requireJobTitle;
+    if (hasEmployment || (managerUsesRoleAsTitle && nextBranchId)) {
       const staffService = require("@adminServices/staff/staffService");
       const employment = await staffService.validateEmploymentAssignment({
         organizationId,
@@ -1038,7 +1042,7 @@ const updateInvitation = async ({
         reportsToStaffId: nextReportsTo,
         startDate: nextStartDate,
         employeeCode: nextEmployeeCode,
-        requireJobTitle: !lineManagerProfile,
+        requireJobTitle,
       });
       invitation.jobTitleId = employment.jobTitleId;
       invitation.departmentIds = employment.departmentIds;
@@ -1273,7 +1277,7 @@ const shouldProvisionStaffProfile = (invitation) =>
   Boolean(
     invitation?.branchId &&
       STAFF_PROFILE_ROLES.includes(invitation.role) &&
-      (invitation.jobTitleId || invitation.role === MembershipRole.LINE_MANAGER)
+      (!roleRequiresJobTitle(invitation.role) || invitation.jobTitleId)
   );
 
 const provisionStaffProfileFromInvitation = async ({ invitation, userId }) => {

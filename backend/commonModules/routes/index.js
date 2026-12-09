@@ -19,6 +19,7 @@ router.use("/auth", authRoutes);
 router.use("/chats", chatRoutes);
 router.use("/notifications", notificationsRoutes);
 router.use("/communication", communicationRoutes);
+router.use("/communications", communicationRoutes);
 
 
 

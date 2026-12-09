@@ -273,6 +273,7 @@
   "emergency_pin_not_set": "This site has no emergency PIN. Set it on the site in Admin.",
   "emergency_pin_incorrect": "The emergency PIN is incorrect",
   "emergency_pin_verified": "Emergency PIN verified",
+  "activation_code_verified_successfully": "Activation code verified",
   "activation_code_issued_successfully": "Activation code issued successfully",
   "activation_code_revoked_successfully": "Activation code revoked successfully",
   "activation_code_not_found": "Activation code not found",

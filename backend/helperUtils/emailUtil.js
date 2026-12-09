@@ -1,5 +1,10 @@
+const crypto = require("crypto");
 const sgMail = require("@sendgrid/mail");
-const { SESClient, SendEmailCommand } = require("@aws-sdk/client-ses");
+const {
+  SESClient,
+  SendEmailCommand,
+  SendRawEmailCommand,
+} = require("@aws-sdk/client-ses");
 const {
   PinpointClient,
   SendMessagesCommand,
@@ -27,48 +32,103 @@ const sesClient = new SESClient({
 //   </div>`;
 // };
 
-/**
- * Send an email using AWS SES
- * @param {string} title - The title of the email (usually appears as the "from" name)
- * @param {Array} emails - List of recipient email addresses
- * @param {string} subject - Subject of the email
- * @param {string} body - Body of the email (HTML or plain text)
- * @param {Object} [config] - Additional configuration options (optional)
- * @param {string} [config.fromEmail] - From email address (default is set by AWS SES)
- * @param {Object} [config.attachments] - Attachments for the email (AWS SES supports raw email for attachments)
- * @param {boolean} [config.isHtml] - Flag to indicate if the body is HTML
- * @returns {Promise} - Promise resolving to AWS SES response or rejecting with an error
- */
-const sendEmailViaAwsSes = async (emails, subject, body, config = {}) => {
-  try {
-    const {
-      fromEmail = `biolderPlate"; App <${process.env.AWS_SENDER_EMAIL}>`,
-      isHtml = true,
-    } = config;
+const defaultSesFrom = () =>
+  `"${DEFAULT_APP_NAME}" <${process.env.AWS_SENDER_EMAIL}>`;
 
-    const params = {
-      Source: fromEmail,
-      Destination: {
-        ToAddresses: emails,
-      },
-      Message: {
-        Subject: {
-          Data: subject,
-        },
-        Body: {
-          [isHtml ? "Html" : "Text"]: {
-            Data: body,
+const encodeMailSubject = (subject) => {
+  const value = String(subject || "");
+  if (/^[\x20-\x7E]*$/.test(value)) return value;
+  return `=?UTF-8?B?${Buffer.from(value, "utf8").toString("base64")}?=`;
+};
+
+const buildSesRawMessage = ({
+  fromEmail,
+  emails,
+  subject,
+  body,
+  isHtml,
+  attachments,
+}) => {
+  const boundary = `NextPart_${crypto.randomBytes(12).toString("hex")}`;
+  const contentType = isHtml
+    ? "text/html; charset=UTF-8"
+    : "text/plain; charset=UTF-8";
+  const parts = [
+    `From: ${fromEmail}`,
+    `To: ${emails.join(", ")}`,
+    `Subject: ${encodeMailSubject(subject)}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    `Content-Type: ${contentType}`,
+    "Content-Transfer-Encoding: 8bit",
+    "",
+    body || "",
+  ];
+
+  for (const file of attachments) {
+    const name = String(file.name || "attachment").replace(/[\r\n"]/g, "_");
+    parts.push(
+      `--${boundary}`,
+      `Content-Type: application/octet-stream; name="${name}"`,
+      "Content-Transfer-Encoding: base64",
+      `Content-Disposition: attachment; filename="${name}"`,
+      "",
+      file.content || ""
+    );
+  }
+
+  parts.push(`--${boundary}--`, "");
+  return parts.join("\r\n");
+};
+
+const sendEmailViaAwsSes = async (emails, subject, body, config = {}) => {
+  const {
+    fromEmail = defaultSesFrom(),
+    isHtml = true,
+    attachments,
+    throwOnError = true,
+  } = config;
+  const recipients = Array.isArray(emails) ? emails : [emails];
+
+  try {
+    if (attachments?.length) {
+      return await sesClient.send(
+        new SendRawEmailCommand({
+          RawMessage: {
+            Data: Buffer.from(
+              buildSesRawMessage({
+                fromEmail,
+                emails: recipients,
+                subject,
+                body,
+                isHtml,
+                attachments,
+              }),
+              "utf8"
+            ),
+          },
+        })
+      );
+    }
+
+    return await sesClient.send(
+      new SendEmailCommand({
+        Source: fromEmail,
+        Destination: { ToAddresses: recipients },
+        Message: {
+          Subject: { Data: subject },
+          Body: {
+            [isHtml ? "Html" : "Text"]: { Data: body },
           },
         },
-      },
-    };
-
-    const command = new SendEmailCommand(params);
-    const response = await sesClient.send(command);
-    return response;
+      })
+    );
   } catch (error) {
     console.error("Error sending email via AWS SES:", error);
-    throw error;
+    if (throwOnError) throw error;
+    return null;
   }
 };
 

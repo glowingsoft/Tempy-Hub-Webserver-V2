@@ -1,36 +1,30 @@
 // helperUtils/server-setup.js
 const mongoose = require("mongoose");
-const runDBBootstrap = require("../config/startupSetup/db.bootstrap");
-
-let bootstrapTriggered = false; // 🔒 in-process guard
+// const runDBBootstrap = require("../config/startupSetup/db.bootstrap");
 
 const connectToDB = async (retries = 5, delay = 3000) => {
   const uri = process.env.BASE_URL;
   if (!uri) throw new Error("MongoDB URI not found");
 
-  /**
-   * Register ONCE (outside retry loop)
-   */
   mongoose.connection.once("open", async () => {
-    if (bootstrapTriggered) return;
-
-    bootstrapTriggered = true;
-
-    try {
-      logger.info("MongoDB connection opened — running bootstrap");
-      await runDBBootstrap();
-    } catch (err) {
-      logger.fatal("DB bootstrap failed", { error: err });
-      // ❗ Do NOT exit — let app continue
-    }
+    logger.info("MongoDB connection opened");
+    // bootstrap disabled
+    // if (bootstrapTriggered) return;
+    // bootstrapTriggered = true;
+    // try {
+    //   logger.info("MongoDB connection opened — running bootstrap");
+    //   await runDBBootstrap();
+    // } catch (err) {
+    //   logger.error("DB bootstrap failed", { error: err.message });
+    // }
   });
 
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       await mongoose.connect(uri, {
         maxPoolSize: 10,
-        minPoolSize: 2,
-        serverSelectionTimeoutMS: 5000,
+        minPoolSize: 0,
+        serverSelectionTimeoutMS: 30000,
         socketTimeoutMS: 45000,
       });
 
@@ -47,7 +41,7 @@ const connectToDB = async (retries = 5, delay = 3000) => {
       });
 
       if (attempt === retries) {
-        logger.fatal("MongoDB connection failed after retries", {
+        logger.error("MongoDB connection failed after retries", {
           uri: uri.replace(/\/\/.*@/, "//***@"),
         });
         return;

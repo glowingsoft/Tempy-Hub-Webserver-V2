@@ -73,6 +73,25 @@ const countOf = async (model, match) => {
   return row?.count ?? 0;
 };
 
+const staffProfileCounts = async (organizationId) => {
+  const [row] = await StaffProfile.aggregate([
+    { $match: { organizationId } },
+    {
+      $facet: {
+        total: [{ $count: "count" }],
+        active: [
+          { $match: { status: StaffProfileStatus.ACTIVE } },
+          { $count: "count" },
+        ],
+      },
+    },
+  ]);
+  return {
+    totalStaff: row?.total?.[0]?.count ?? 0,
+    activeStaff: row?.active?.[0]?.count ?? 0,
+  };
+};
+
 const humanise = (slug) =>
   slug
     .replace(/([A-Z])/g, " $1")
@@ -671,7 +690,7 @@ const getOwnerDashboard = async ({ organizationId, now = new Date() }) => {
   const today = moment.tz(now, TZ);
 
   const [
-    totalStaff,
+    staffCounts,
     totalResidents,
     todayVisitors,
     contractors,
@@ -686,7 +705,7 @@ const getOwnerDashboard = async ({ organizationId, now = new Date() }) => {
     shifts,
     retention,
   ] = await Promise.all([
-    countOf(StaffProfile, { ...own, status: StaffProfileStatus.ACTIVE }),
+    staffProfileCounts(organization),
     countOf(Resident, { ...own, admissionStatus: AdmissionStatus.ADMITTED }),
     countOf(VisitSession, {
       branchId: { $in: branchIds },
@@ -718,11 +737,16 @@ const getOwnerDashboard = async ({ organizationId, now = new Date() }) => {
     getWorkforcePeriod(own, resolvePeriod("thisMonth", now)),
   ]);
 
-  const departments = await staffByDepartment({ organization, totalStaff });
+  const { totalStaff, activeStaff } = staffCounts;
+  const departments = await staffByDepartment({
+    organization,
+    totalStaff: activeStaff,
+  });
 
   return {
     summary: {
       totalStaff,
+      activeStaff,
       totalResidents,
       todayVisitors,
       totalContractors: contractors,

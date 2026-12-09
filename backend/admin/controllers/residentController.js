@@ -10,7 +10,7 @@ const { handleServiceError } = require("@services/_errors/handleServiceError");
 const createResident = async (req, res) => {
   if (
     !validateParams(req, res, {
-      formFields: ["name", "roomNumber", "branchId", "email"],
+      formFields: ["name", "roomNumber", "branchId"],
     })
   ) {
     return;

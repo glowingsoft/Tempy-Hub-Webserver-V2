@@ -234,8 +234,17 @@ const assertCanInviteNewResident = async ({
 };
 
 const addResident = async (fields) => {
-  const email = await assertCanInviteNewResident(fields);
+  const hasEmail = Boolean(normaliseEmail(fields.email));
+  const email = hasEmail ? await assertCanInviteNewResident(fields) : "";
   const resident = await createResident({ ...fields, email });
+
+  if (!hasEmail) {
+    return {
+      ...resident,
+      account: await getAccountState(resident._id),
+      acceptUrl: null,
+    };
+  }
 
   let saved;
   try {

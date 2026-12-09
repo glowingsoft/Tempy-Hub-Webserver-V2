@@ -32,6 +32,7 @@ const {
   applyLineManagerStaffScope,
   resolveSubordinateStaffIds,
   assertRoleMayHaveStaffProfile,
+  roleRequiresJobTitle,
 } = require("./staffAccess");
 const {
   hasComplianceFields,
@@ -910,8 +911,6 @@ const createStaffProfile = async ({
 }) => {
   if (!userId) throw new AppError("user_id_required", 400);
   if (!branchId) throw new AppError("branch_required_for_staff", 400);
-  if (!jobTitleId) throw new AppError("job_title_required", 400);
-  if (!startDate) throw new AppError("start_date_required", 400);
 
   const standing = await actorStanding(actor, organizationId);
   assertMayManageStaff(standing, branchId);
@@ -940,6 +939,7 @@ const createStaffProfile = async ({
   const existingProfile = await StaffProfile.exists({ userId, organizationId });
   if (existingProfile) throw new AppError("staff_profile_already_exists", 409);
 
+  const requireJobTitle = roleRequiresJobTitle(membership.role);
   const employment = await validateEmploymentAssignment({
     organizationId,
     branchId,
@@ -948,6 +948,7 @@ const createStaffProfile = async ({
     reportsToStaffId,
     startDate,
     employeeCode,
+    requireJobTitle,
   });
 
   if (status && !Object.values(StaffProfileStatus).includes(status)) {
@@ -1259,12 +1260,16 @@ const updateStaffProfile = async ({
   }
 
   if (jobTitleId !== undefined) {
-    await assertJobTitleInScope({
-      jobTitleId,
-      organizationId,
-      branchId: targetBranchId,
-    });
-    profile.jobTitleId = jobTitleId;
+    if (jobTitleId) {
+      await assertJobTitleInScope({
+        jobTitleId,
+        organizationId,
+        branchId: targetBranchId,
+      });
+      profile.jobTitleId = jobTitleId;
+    } else {
+      profile.jobTitleId = null;
+    }
   }
 
   if (departmentIds !== undefined) {

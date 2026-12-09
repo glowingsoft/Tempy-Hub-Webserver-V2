@@ -56,6 +56,30 @@ const sendEmailAws = async (req, res) => {
   }
 };
 
+const testSendEmailSes = async (req, res) => {
+  const validationOptions = {
+    rawData: ["email", "subject", "message"],
+  };
+  if (!validateParams(req, res, validationOptions)) return;
+
+  const { email, subject, message } = req.body;
+
+  try {
+    await communicationService.sendEmailAws({
+      emails: [email],
+      subject,
+      body: message,
+    });
+    return sendResponse({
+      res,
+      statusCode: 200,
+      translationKey: "email_sent",
+    });
+  } catch (error) {
+    return handleServiceError(res, error, "failed_to");
+  }
+};
+
 const sendEmailBrevo = async (req, res) => {
   const validationOptions = {
     rawData: ["title", "emails", "subject", "body"],
@@ -179,6 +203,7 @@ const sendSMSSomalianAPI = async (req, res) => {
 module.exports = {
   sendEmailSgrid,
   sendEmailAws,
+  testSendEmailSes,
   sendSmsViaPinpointAws,
   sendNotificationControllerForTesting,
   sendSmsViaVonage,

@@ -123,6 +123,42 @@ spec.paths["/app/kiosk/branches/search"] = {
   },
 };
 
+spec.components.schemas.KioskVerifyActivationCodeRequest = {
+  type: "object",
+  required: ["branchId", "activationCode"],
+  properties: {
+    branchId: { type: "string" },
+    activationCode: {
+      type: "string",
+      description: "4-digit branch activation code. Does not consume the code.",
+    },
+  },
+};
+
+spec.paths["/app/kiosk/activation-code/verify"] = {
+  post: {
+    tags: tag,
+    summary: "Verify a branch activation code without registering the device",
+    description:
+      "Checks that the 4-digit code is valid for the branch. Leaves the code ACTIVE so POST /app/kiosk/register can consume it.",
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: { $ref: "#/components/schemas/KioskVerifyActivationCodeRequest" },
+        },
+      },
+    },
+    responses: {
+      200: ok,
+      400: { description: "Invalid, expired, or locked activation code" },
+      403: { description: "Branch inactive or module disabled" },
+      404: { description: "Branch or activation code not found" },
+      429: { description: "Too many requests" },
+    },
+  },
+};
+
 spec.paths["/app/kiosk/register"] = {
   post: {
     tags: tag,

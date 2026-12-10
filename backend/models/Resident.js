@@ -85,6 +85,8 @@ const residentSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    /** Managers were told this outing ran past expectedReturnAt; cleared on every out change. */
+    overdueAlertedAt: { type: Date, default: null },
     discharge: {
       reason: {
         type: String,
@@ -115,6 +117,7 @@ residentSchema.index(
 residentSchema.index({ organizationId: 1, branchId: 1, createdAt: -1 });
 residentSchema.index({ branchId: 1, restricted: 1 });
 residentSchema.index({ branchId: 1, isOut: 1 });
+residentSchema.index({ isOut: 1, expectedReturnAt: 1 });
 
 const Resident =
   mongoose.models.Resident || mongoose.model("Resident", residentSchema);

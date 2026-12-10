@@ -952,6 +952,13 @@ const loadPeepByResident = async (residents) => {
   return new Map(records.map((record) => [String(record.residentId), record]));
 };
 
+const isOverdue = (resident, now = new Date()) =>
+  Boolean(
+    resident.isOut &&
+      resident.expectedReturnAt &&
+      new Date(resident.expectedReturnAt) < now,
+  );
+
 const toRow = (resident, peepRecord = null) => {
   const row = {
     _id: resident._id,
@@ -974,6 +981,7 @@ const toRow = (resident, peepRecord = null) => {
       note: resident.outNote || "",
       since: resident.outSince || null,
       expectedReturnAt: resident.expectedReturnAt || null,
+      overdue: isOverdue(resident),
     },
   };
   const discharge = resident.discharge;
@@ -1174,6 +1182,7 @@ const setOut = async ({
             "invalid_expected_return",
           ),
           outByUserId: actor._id,
+          overdueAlertedAt: null,
         }
       : {
           isOut: false,
@@ -1182,6 +1191,7 @@ const setOut = async ({
           outSince: null,
           expectedReturnAt: null,
           outByUserId: null,
+          overdueAlertedAt: null,
         },
   );
 };
@@ -1217,6 +1227,7 @@ const deactivateResident = async ({
         outSince: null,
         expectedReturnAt: null,
         outByUserId: null,
+        overdueAlertedAt: null,
         discharge: {
           reason: dischargeReason,
           message: personalMessage,

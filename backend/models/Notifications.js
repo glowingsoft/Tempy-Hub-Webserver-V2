@@ -33,6 +33,7 @@ const NotificationTypes = {
   REQUIREMENT_ASSIGNED: "requirementAssigned",
   MEETING_BOOKED: "meetingBooked",
   ANNOUNCEMENT: "announcement",
+  RESIDENT_OVERDUE: "residentOverdue",
 };
 
 // Define the NotificationSchema

@@ -392,6 +392,13 @@ const residentRows = ({ organizationId, branchIds, isOut, skip, limit }) =>
           note: { $ifNull: ["$outNote", ""] },
           since: { $ifNull: ["$outSince", null] },
           expectedReturnAt: { $ifNull: ["$expectedReturnAt", null] },
+          overdue: {
+            $and: [
+              { $eq: ["$isOut", true] },
+              { $ne: [{ $ifNull: ["$expectedReturnAt", null] }, null] },
+              { $lt: ["$expectedReturnAt", "$$NOW"] },
+            ],
+          },
         },
         canCheckOut: { $literal: false },
       },

@@ -18,6 +18,7 @@ const {
   acceptResidentInvitation,
 } = require("@adminServices/residents/residentAccountService");
 const { sendTransactionalEmail } = require("@utils/mailer");
+const { toPublicImageUrl } = require("@utils/imageHelper");
 const {
   visitorAccountInvitationEmailTemplate,
 } = require("@utils/emailTemplates");
@@ -45,6 +46,8 @@ const { toObjectId } = require("./visitPresenceQuery");
 const {
   findPersonByBranchEmail,
   resolveExternalPersonAtBranch,
+  applyPersonPhotoUrl,
+  toPersonObject,
 } = require("./externalPersonService");
 
 const ACCOUNT_TYPES = [
@@ -97,6 +100,17 @@ const sendInviteEmail = async ({
   return acceptUrl;
 };
 
+const withPersonPhoto = (row) => {
+  if (!row?.person) return row;
+  return {
+    ...row,
+    person: {
+      ...row.person,
+      photoUrl: toPublicImageUrl(row.person.photoUrl),
+    },
+  };
+};
+
 const createVisitorAccountInvitation = async ({
   actor,
   organizationId,
@@ -104,6 +118,7 @@ const createVisitorAccountInvitation = async ({
   email,
   name,
   type,
+  photoUrl,
 }) => {
   if (!branchId) throw new AppError("branch_required", 400);
   const normalisedEmail = String(email || "")
@@ -152,9 +167,11 @@ const createVisitorAccountInvitation = async ({
       type: personType,
       name: name ? String(name).trim() : normalisedEmail,
       email: normalisedEmail,
+      photoUrl,
     });
     person = resolved.person;
   }
+  person = await applyPersonPhotoUrl(person, photoUrl);
 
   const { token, ...tokenFields } = issueToken();
   let invitation;
@@ -185,7 +202,16 @@ const createVisitorAccountInvitation = async ({
     branchName: branch.name || "",
   });
 
-  return { ...stripHash(invitation), acceptUrl };
+  return {
+    ...stripHash(invitation),
+    acceptUrl,
+    person: person
+      ? {
+          ...toPersonObject(person),
+          photoUrl: toPublicImageUrl(person.photoUrl),
+        }
+      : null,
+  };
 };
 
 const loadOrgAccountInvitation = async ({ invitationId, organizationId }) => {
@@ -298,7 +324,16 @@ const accountInviteDetailStages = [
       localField: "externalPersonId",
       foreignField: "_id",
       pipeline: [
-        { $project: { _id: 1, name: 1, email: 1, type: 1, userId: 1 } },
+        {
+          $project: {
+            _id: 1,
+            name: 1,
+            email: 1,
+            type: 1,
+            userId: 1,
+            photoUrl: 1,
+          },
+        },
       ],
       as: "person",
     },
@@ -350,7 +385,7 @@ const listVisitorAccountInvitations = async ({
   });
 
   return {
-    data,
+    data: data.map(withPersonPhoto),
     meta: {
       ...meta,
       counts: result

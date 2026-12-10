@@ -12,6 +12,7 @@ const {
   emptyStatusTabCounts,
 } = require("@utils/paginate");
 const { sendTransactionalEmail } = require("@utils/mailer");
+const { toPublicImageUrl } = require("@utils/imageHelper");
 const { visitorInvitationEmailTemplate } = require("@utils/emailTemplates");
 const { AppError } = require("@services/_errors/AppError");
 const {
@@ -31,6 +32,7 @@ const {
   normalizeVisitorEmail,
   resolveExternalPersonAtBranch,
   toPersonObject,
+  applyPersonPhotoUrl,
 } = require("./externalPersonService");
 
 const INVITE_CODE_LENGTH = 6;
@@ -84,7 +86,7 @@ const invitationBranchStages = [
       localField: "externalPersonId",
       foreignField: "_id",
       pipeline: [
-        { $project: { name: 1, email: 1, type: 1, userId: 1 } },
+        { $project: { name: 1, email: 1, type: 1, userId: 1, photoUrl: 1 } },
         { $limit: 1 },
       ],
       as: "_person",
@@ -173,6 +175,17 @@ const dispatchVisitorInvite = async ({ invitation, branch, organizationName }) =
   });
 };
 
+const withPersonPhoto = (row) => {
+  if (!row?.person) return row;
+  return {
+    ...row,
+    person: {
+      ...row.person,
+      photoUrl: toPublicImageUrl(row.person.photoUrl),
+    },
+  };
+};
+
 const createVisitorInvitation = async ({
   actor,
   organizationId,
@@ -187,6 +200,7 @@ const createVisitorInvitation = async ({
   badgeType,
   instructions,
   residentId,
+  photoUrl,
 }) => {
   if (!branchId) throw new AppError("branch_required", 400);
   if (!arrivalAt || !visitingUntil) {
@@ -233,11 +247,13 @@ const createVisitorInvitation = async ({
       type: personTypeFromBadge(resolvedBadge || BadgeType.GUEST),
       name,
       email,
+      photoUrl,
     });
     person = resolved.person;
   }
 
-  const personObj = toPersonObject(person);
+  person = await applyPersonPhotoUrl(person, photoUrl);
+  const personObj = withPersonPhoto({ person: toPersonObject(person) }).person;
   const inviteCode = await uniqueInviteCode();
 
   const invitation = await Invitation.create({
@@ -309,7 +325,7 @@ const listVisitorInvitations = async ({
   });
 
   return {
-    data,
+    data: data.map(withPersonPhoto),
     meta: {
       ...meta,
       counts: result

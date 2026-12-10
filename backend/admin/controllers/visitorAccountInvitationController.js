@@ -49,6 +49,7 @@ const createVisitorAccountInvitation = async (req, res) => {
       email: req.body.email,
       name: req.body.name,
       type: req.body.type,
+      photoUrl: req.body.photoUrl || req.body.image,
     });
     return sendResponse({
       res,

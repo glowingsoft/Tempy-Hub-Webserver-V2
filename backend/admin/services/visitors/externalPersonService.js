@@ -140,6 +140,21 @@ const normalizeVisitorEmail = (email) => String(email || "").trim().toLowerCase(
 const toPersonObject = (person) =>
   person && typeof person.toObject === "function" ? person.toObject() : person;
 
+const applyPersonPhotoUrl = async (person, photoUrl) => {
+  if (!person) return person;
+  if (photoUrl === undefined || photoUrl === null) return person;
+  const next = String(photoUrl).trim();
+  if (!next) return person;
+  if (String(person.photoUrl || "") === next) return person;
+  person.photoUrl = next;
+  if (typeof person.save === "function") {
+    await person.save();
+    return person;
+  }
+  await ExternalPerson.updateOne({ _id: person._id }, { $set: { photoUrl: next } });
+  return { ...toPersonObject(person), photoUrl: next };
+};
+
 const findPersonByBranchEmail = async ({ branchId, email, session }) => {
   const normalised = normalizeVisitorEmail(email);
   if (!branchId || !normalised) return null;
@@ -626,6 +641,7 @@ module.exports = {
   parsePersonType,
   normalizeVisitorEmail,
   toPersonObject,
+  applyPersonPhotoUrl,
   findPersonByBranchEmail,
   resolveExternalPersonAtBranch,
   createExternalPersonAtBranch,

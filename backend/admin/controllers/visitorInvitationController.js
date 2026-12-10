@@ -29,6 +29,7 @@ const createVisitorInvitation = async (req, res) => {
       badgeType: req.body.badgeType,
       instructions: req.body.instructions,
       residentId: req.body.residentId,
+      photoUrl: req.body.photoUrl || req.body.image,
     });
 
     return sendResponse({

@@ -545,18 +545,32 @@ const loadFloorForResident = async (residentId) => {
 };
 
 const getResident = async ({ actor, organizationId, residentId }) => {
-  const { resident } = await requireResidentInOrg({
+  const { resident, standing } = await requireResidentInOrg({
     actor,
     organizationId,
     residentId,
   });
-  const [branch, withPeep, family, floor] = await Promise.all([
+  const showPasscode = RESIDENT_HANDLER_ROLES.includes(standing.role);
+  const [branch, withPeep, family, floor, secrets] = await Promise.all([
     Branch.findById(resident.branchId).select("_id name code").lean(),
     attachPeep(resident, actor),
     familyDetail(resident),
     loadFloorForResident(resident._id),
+    showPasscode
+      ? Resident.findById(resident._id)
+          .select("+visitorPasscodeEncrypted")
+          .lean()
+      : null,
   ]);
-  return { ...withPeep, branch: branchSummary(branch), family, ...floor };
+  return {
+    ...withPeep,
+    branch: branchSummary(branch),
+    family,
+    ...floor,
+    visitorPasscode: showPasscode
+      ? readPasscode(secrets?.visitorPasscodeEncrypted)
+      : null,
+  };
 };
 
 const applyPasscodeFields = async (payload, visitorPasscode) => {

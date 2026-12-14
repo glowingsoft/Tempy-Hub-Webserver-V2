@@ -502,6 +502,16 @@ const acceptVisitorAccountInvitation = async ({
       await invitation.save({ session: dbSession });
     });
 
+    const { notifyInviteAccepted } = require("@adminServices/staff/staffNotify");
+    await notifyInviteAccepted({
+      invitedByUserId: invitation.invitedByUserId,
+      acceptedUserId: user._id,
+      name: user.name || invitation.name || invitation.email,
+      roleLabel: person.type || "visitor",
+      objectId: invitation._id,
+      objectType: "visitorAccountInvitation",
+    });
+
     return {
       userId: user._id,
       email: user.email,

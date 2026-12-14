@@ -136,6 +136,8 @@ dist
 secretAssets/*
 backend/secretAssets/**
 **/secretAssets/**
+**/serviceAccountKey.json
+**/key.json
 .cursor
 docs/
 

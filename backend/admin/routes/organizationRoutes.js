@@ -109,6 +109,12 @@ scoped.get(
   requireRoles(OWNER_OR_SA),
   ownerDashboardController.getDashboard,
 );
+scoped.get(
+  "/dashboard/compliance-trackers",
+  requireRoles(OWNER_OR_SA),
+  requireModule(ModuleSlug.COMPETENCY_SUPERVISION_APPRAISAL),
+  ownerDashboardController.getComplianceTrackers,
+);
 
 scoped.get(
   "/site-dashboard",

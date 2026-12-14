@@ -23,6 +23,8 @@ const {
   scopeBranchFilter,
 } = require("./documentAccess");
 const { resolveSubordinates } = require("@adminServices/staff/staffAccess");
+const { notifyStaff } = require("@adminServices/staff/staffNotify");
+const { NotificationTypes } = require("@models/Notifications");
 const {
   versionFile,
   fileType,
@@ -361,10 +363,25 @@ const sendForSignature = async ({ staffIds, signBy, ...params }) => {
     },
   );
 
+  const dueLabel = day.format(DAY_FORMAT);
+  await Promise.all(
+    ids.map((id) =>
+      notifyStaff({
+        staffId: id,
+        subjectId: params.actor._id,
+        type: NotificationTypes.DOCUMENTS_UPDATE,
+        objectId: document._id,
+        objectType: "document",
+        title: "Document to sign",
+        body: `${document.title} needs your signature by ${dueLabel}.`,
+      }),
+    ),
+  );
+
   return {
     documentId: document._id,
     assigned: ids.length,
-    signBy: day.format(DAY_FORMAT),
+    signBy: dueLabel,
   };
 };
 

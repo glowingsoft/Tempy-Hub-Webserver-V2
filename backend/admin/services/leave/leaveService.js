@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const moment = require("moment-timezone");
 const { notifyStaff, notifyOrgManagers, dayOf, whenOf } = require("../staff/staffNotify");
+const { NotificationTypes } = require("@models/Notifications");
 const { LeaveRequest } = require("@models/LeaveRequest");
 const { LeaveEntitlement } = require("@models/LeaveEntitlement");
 const { StaffProfile } = require("@models/StaffProfile");
@@ -713,6 +714,23 @@ const createLeaveRequest = async ({
     createdBy: userId,
   });
 
+  const lineManager = profile.reportsToStaffId
+    ? await StaffProfile.findById(profile.reportsToStaffId).select("userId").lean()
+    : null;
+  await notifyOrgManagers({
+    organizationId,
+    branchId: leaveBranchId || profile.branchId,
+    includeOwner: false,
+    extraUserIds: lineManager?.userId ? [lineManager.userId] : [],
+    preference: "leaveAndSickness",
+    subjectId: userId,
+    type: NotificationTypes.LEAVE_REQUEST_PENDING,
+    objectId: request._id,
+    objectType: "leaveRequest",
+    title: "Leave request waiting",
+    body: `${profile.employeeCode || "Staff"} requested ${type} leave from ${dayOf(dates.startDate)} to ${dayOf(dates.endDate)}.`,
+  });
+
   return request.toObject();
 };
 
@@ -829,8 +847,9 @@ const reportSickness = async ({
     organizationId,
     branchId: profile.branchId,
     extraUserIds: lineManager?.userId ? [lineManager.userId] : [],
+    preference: "leaveAndSickness",
     subjectId: userId,
-    type: "leaveSicknessReported",
+    type: NotificationTypes.LEAVE_SICKNESS_REPORTED,
     objectId: request._id,
     objectType: "leaveRequest",
     title: "Staff reported sickness",

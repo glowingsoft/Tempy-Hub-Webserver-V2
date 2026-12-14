@@ -78,6 +78,73 @@ const BRANCH_SCOPED_ROLES = [
   MembershipRole.STAFF,
 ];
 
+const duplicateMembershipError = (error) => {
+  if (error?.code !== 11000) return null;
+  if (error.keyPattern?.branchId && error.keyPattern?.organizationId) {
+    return new AppError("site_already_has_manager", 409);
+  }
+  return new AppError("membership_already_exists", 409);
+};
+
+const duplicateInvitationError = (error) => {
+  if (error?.code !== 11000) return null;
+  if (error.keyPattern?.branchId && error.keyPattern?.organizationId) {
+    return new AppError("site_manager_invite_already_pending", 409);
+  }
+  return new AppError("invitation_already_pending", 409);
+};
+
+const assertSiteManagerSeatFree = async ({
+  organizationId,
+  branchId,
+  excludeUserId = null,
+  excludeInvitationId = null,
+}) => {
+  if (!branchId) return;
+
+  const taken = await Membership.exists({
+    organizationId,
+    branchId,
+    role: MembershipRole.SITE_MANAGER,
+    status: ActiveInactiveStatus.ACTIVE,
+    ...(excludeUserId ? { userId: { $ne: excludeUserId } } : {}),
+  });
+  if (taken) throw new AppError("site_already_has_manager", 409);
+
+  const pending = await StaffInvitation.exists({
+    organizationId,
+    branchId,
+    role: MembershipRole.SITE_MANAGER,
+    status: StaffInvitationStatus.PENDING,
+    ...(excludeInvitationId ? { _id: { $ne: excludeInvitationId } } : {}),
+  });
+  if (pending) throw new AppError("site_manager_invite_already_pending", 409);
+};
+
+const revokePendingSiteManagerInvites = async ({
+  organizationId,
+  branchId,
+  excludeInvitationId = null,
+  session = null,
+}) => {
+  await StaffInvitation.updateMany(
+    {
+      organizationId,
+      branchId,
+      role: MembershipRole.SITE_MANAGER,
+      status: StaffInvitationStatus.PENDING,
+      ...(excludeInvitationId ? { _id: { $ne: excludeInvitationId } } : {}),
+    },
+    {
+      $set: {
+        status: StaffInvitationStatus.REVOKED,
+        revokedAt: new Date(),
+      },
+    },
+    session ? { session } : undefined
+  );
+};
+
 const INVITE_TTL_DAYS = Number(process.env.STAFF_INVITE_TTL_DAYS || 7);
 
 const isPlatformAdmin = (actor) => actor?.userType === "admin";
@@ -425,7 +492,13 @@ const listMembers = async ({
 }) => {
   const match = { organizationId: toObjectId(organizationId) };
   if (role) match.role = role;
-  if (branchId) match.branchId = toObjectId(branchId);
+  if (branchId) {
+    if (!mongoose.Types.ObjectId.isValid(String(branchId))) {
+      throw new AppError("invalid_id", 400);
+    }
+    await assertBranchInOrganization(branchId, organizationId);
+    match.branchId = toObjectId(branchId);
+  }
 
   const term = keyword != null ? String(keyword).trim() : "";
   if (term) {
@@ -589,6 +662,19 @@ const updateMembership = async ({
 
   await assertBranchInOrganization(nextBranchId, organizationId);
 
+  const nextStatus = status !== undefined ? status : membership.status;
+  if (
+    nextRole === MembershipRole.SITE_MANAGER &&
+    nextBranchId &&
+    nextStatus === ActiveInactiveStatus.ACTIVE
+  ) {
+    await assertSiteManagerSeatFree({
+      organizationId,
+      branchId: nextBranchId,
+      excludeUserId: membership.userId,
+    });
+  }
+
   if (!STAFF_PROFILE_ROLES.includes(nextRole)) {
     const hasProfile = await StaffProfile.exists({
       userId: membership.userId,
@@ -618,7 +704,8 @@ const updateMembership = async ({
   try {
     await membership.save();
   } catch (error) {
-    if (error.code === 11000) throw new AppError("membership_already_exists", 409);
+    const mapped = duplicateMembershipError(error);
+    if (mapped) throw mapped;
     throw error;
   }
 
@@ -715,6 +802,20 @@ const inviteMember = async ({
   );
   await assertBranchInOrganization(scopedBranchId, organizationId);
 
+  if (role === MembershipRole.SITE_MANAGER && scopedBranchId) {
+    if (isBranchManager) {
+      await revokePendingSiteManagerInvites({
+        organizationId,
+        branchId: scopedBranchId,
+      });
+    } else {
+      await assertSiteManagerSeatFree({
+        organizationId,
+        branchId: scopedBranchId,
+      });
+    }
+  }
+
   const normalisedEmail = String(email).trim().toLowerCase();
 
   // Checked here rather than only on the User at acceptance: an invitation to a
@@ -795,7 +896,8 @@ const inviteMember = async ({
     });
   } catch (error) {
     // The pre-check races: two requests can both pass it before either inserts.
-    if (error.code === 11000) throw new AppError("invitation_already_pending", 409);
+    const mapped = duplicateInvitationError(error);
+    if (mapped) throw mapped;
     throw error;
   }
 
@@ -890,8 +992,16 @@ const listInvitations = async ({
   skip,
   status,
   keyword,
+  branchId,
 }) => {
   const match = { organizationId: toObjectId(organizationId) };
+  if (branchId) {
+    if (!mongoose.Types.ObjectId.isValid(String(branchId))) {
+      throw new AppError("invalid_id", 400);
+    }
+    await assertBranchInOrganization(branchId, organizationId);
+    match.branchId = toObjectId(branchId);
+  }
 
   const or = keywordOr(keyword, ["email", "name"], { trim: true });
   if (or) match.$or = or;
@@ -993,6 +1103,26 @@ const updateInvitation = async ({
   assertMayGrant(standing, { role: nextRole, branchId: nextBranchId });
   if (hasBranch) await assertBranchInOrganization(nextBranchId, organizationId);
 
+  const nextIsBranchManager = hasBranchManager
+    ? Boolean(isBranchManager)
+    : invitation.isBranchManager;
+
+  if (nextRole === MembershipRole.SITE_MANAGER && nextBranchId) {
+    if (nextIsBranchManager) {
+      await revokePendingSiteManagerInvites({
+        organizationId,
+        branchId: nextBranchId,
+        excludeInvitationId: invitation._id,
+      });
+    } else {
+      await assertSiteManagerSeatFree({
+        organizationId,
+        branchId: nextBranchId,
+        excludeInvitationId: invitation._id,
+      });
+    }
+  }
+
   if (hasPermissions && !ROLES_WITH_ALL_PERMISSIONS.includes(nextRole)) {
     const organization = await Organization.findById(organizationId)
       .select("moduleAccess")
@@ -1068,7 +1198,13 @@ const updateInvitation = async ({
   }
   if (hasBranchManager) invitation.isBranchManager = Boolean(isBranchManager);
 
-  await invitation.save();
+  try {
+    await invitation.save();
+  } catch (error) {
+    const mapped = duplicateInvitationError(error);
+    if (mapped) throw mapped;
+    throw error;
+  }
   return getInvitation({ invitationId, organizationId });
 };
 
@@ -1364,6 +1500,45 @@ const redeemInvitation = async ({
         user = created;
       }
 
+      if (
+        invitation.role === MembershipRole.SITE_MANAGER &&
+        invitation.branchId
+      ) {
+        if (invitation.isBranchManager) {
+          await Membership.updateMany(
+            {
+              organizationId: invitation.organizationId,
+              branchId: invitation.branchId,
+              role: MembershipRole.SITE_MANAGER,
+              status: ActiveInactiveStatus.ACTIVE,
+              userId: { $ne: user._id },
+            },
+            {
+              $set: {
+                status: ActiveInactiveStatus.INACTIVE,
+                deactivatedAt: new Date(),
+              },
+            },
+            { session }
+          );
+          await revokePendingSiteManagerInvites({
+            organizationId: invitation.organizationId,
+            branchId: invitation.branchId,
+            excludeInvitationId: invitation._id,
+            session,
+          });
+        } else {
+          const taken = await Membership.exists({
+            organizationId: invitation.organizationId,
+            branchId: invitation.branchId,
+            role: MembershipRole.SITE_MANAGER,
+            status: ActiveInactiveStatus.ACTIVE,
+            userId: { $ne: user._id },
+          }).session(session);
+          if (taken) throw new AppError("site_already_has_manager", 409);
+        }
+      }
+
       const existing = await Membership.findOne({
         userId: user._id,
         organizationId: invitation.organizationId,
@@ -1415,24 +1590,6 @@ const redeemInvitation = async ({
       }
 
       if (invitation.isBranchManager && invitation.branchId) {
-        // Drop previous Site Managers on this branch; the invitee is the new one.
-        await Membership.updateMany(
-          {
-            organizationId: invitation.organizationId,
-            branchId: invitation.branchId,
-            role: MembershipRole.SITE_MANAGER,
-            status: ActiveInactiveStatus.ACTIVE,
-            userId: { $ne: user._id },
-          },
-          {
-            $set: {
-              status: ActiveInactiveStatus.INACTIVE,
-              deactivatedAt: new Date(),
-            },
-          },
-          { session }
-        );
-
         await Branch.updateOne(
           { _id: invitation.branchId, organizationId: invitation.organizationId },
           { $set: { managerUserId: user._id } },
@@ -1448,6 +1605,16 @@ const redeemInvitation = async ({
       userId: user._id,
     });
 
+    const { notifyInviteAccepted } = require("../staff/staffNotify");
+    await notifyInviteAccepted({
+      invitedByUserId: invitation.invitedByUserId,
+      acceptedUserId: user._id,
+      name: user.name || invitation.name || invitation.email,
+      roleLabel: invitation.role,
+      objectId: invitation._id,
+      objectType: "staffInvitation",
+    });
+
     return {
       membership: membership.toObject(),
       userId: user._id,
@@ -1455,7 +1622,8 @@ const redeemInvitation = async ({
       staffProfile: staffProfile ? staffProfile.toObject() : null,
     };
   } catch (error) {
-    if (error.code === 11000) throw new AppError("membership_already_exists", 409);
+    const mapped = duplicateMembershipError(error);
+    if (mapped) throw mapped;
     throw error;
   } finally {
     await session.endSession();

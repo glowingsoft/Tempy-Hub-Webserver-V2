@@ -424,6 +424,16 @@ const acceptResidentInvitation = async ({
       }
     });
 
+    const { notifyInviteAccepted } = require("@adminServices/staff/staffNotify");
+    await notifyInviteAccepted({
+      invitedByUserId: invitation.invitedByUserId,
+      acceptedUserId: userId,
+      name: invitation.name || invitation.email,
+      roleLabel: "resident",
+      objectId: invitation._id,
+      objectType: "visitorAccountInvitation",
+    });
+
     return {
       userId,
       email: invitation.email,

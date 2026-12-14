@@ -366,10 +366,10 @@ const loadStaffCard = async (userId, organizationId) => {
 
 const loadWorkplaceNames = async (userId, organizationId) => {
   if (!organizationId || !mongoose.Types.ObjectId.isValid(organizationId)) {
-    return { organizationName: null, branchName: null };
+    return { organization: null, organizationName: null, branchName: null };
   }
   const [organization, membership] = await Promise.all([
-    Organization.findById(organizationId).select("name").lean(),
+    Organization.findById(organizationId).select("name status").lean(),
     Membership.findOne({
       userId,
       organizationId,
@@ -396,6 +396,13 @@ const loadWorkplaceNames = async (userId, organizationId) => {
     ? await Branch.findById(branchId).select("name").lean()
     : null;
   return {
+    organization: organization
+      ? {
+          _id: organization._id,
+          name: organization.name,
+          status: organization.status,
+        }
+      : null,
     organizationName: organization?.name || null,
     branchName: branch?.name || null,
   };
@@ -409,6 +416,7 @@ const withStaffCard = async (payload, userId, organizationId) => {
   ]);
   payload.staffProfile = staffProfile;
   payload.organizationName = names.organizationName;
+  payload.organization = names.organization;
   payload.branchName = names.branchName;
   return payload;
 };

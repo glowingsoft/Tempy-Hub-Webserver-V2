@@ -22,6 +22,8 @@ const MAX_REPORT_REASON = 500;
 const MAX_MY_PINS = 500;
 
 const isDuplicateKey = (error) => error?.code === 11000;
+const { notifyOrgManagers } = require("@adminServices/staff/staffNotify");
+const { NotificationTypes } = require("@models/Notifications");
 
 /**
  * Only the residents the caller is linked to are named: a tag on the wall says who it is for,
@@ -287,7 +289,7 @@ const reportPost = async ({ userId, links, postId, reason }) => {
     throw new AppError("report_reason_too_long", 400);
 
   try {
-    await FamilyPostReport.updateOne(
+    const result = await FamilyPostReport.updateOne(
       { postId: toObjectId(postId), reporterId: toObjectId(userId) },
       {
         $setOnInsert: {
@@ -300,6 +302,20 @@ const reportPost = async ({ userId, links, postId, reason }) => {
       },
       { upsert: true },
     );
+    if (result.upsertedCount) {
+      await notifyOrgManagers({
+        organizationId: post.organizationId,
+        branchId: post.branchId,
+        includeOwner: false,
+        preference: "reportedPosts",
+        subjectId: userId,
+        type: NotificationTypes.REPORTED_POST,
+        objectId: post._id,
+        objectType: "familyPost",
+        title: "Post reported",
+        body: "A community post was reported and needs a review.",
+      });
+    }
   } catch (error) {
     if (!isDuplicateKey(error)) throw error;
   }

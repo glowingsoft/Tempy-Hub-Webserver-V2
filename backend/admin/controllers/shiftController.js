@@ -144,6 +144,8 @@ const listClaims = async (req, res) => {
       skip,
       status: req.query.status,
       shiftId: req.query.shiftId,
+      branchId: req.query.branchId,
+      keyword: req.query.keyword,
       actor: req.user,
     });
 

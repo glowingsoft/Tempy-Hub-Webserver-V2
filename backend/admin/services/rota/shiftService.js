@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const moment = require("moment-timezone");
-const { notifyStaff, whenOf } = require("../staff/staffNotify");
+const { notifyStaff, notifyOrgManagers, whenOf } = require("../staff/staffNotify");
 const { NotificationTypes } = require("@models/Notifications");
 const { Shift } = require("@models/Shift");
 const { ShiftClaim } = require("@models/ShiftClaim");
@@ -1024,6 +1024,19 @@ const createClaim = async ({ userId, organizationId, shiftId, note }) => {
     note: note || "",
   });
 
+  await notifyOrgManagers({
+    organizationId,
+    branchId: profile.branchId,
+    includeOwner: false,
+    preference: "shiftClaims",
+    subjectId: userId,
+    type: NotificationTypes.SHIFT_CLAIM_PENDING,
+    objectId: claim._id,
+    objectType: "shiftClaim",
+    title: "Shift claim waiting",
+    body: `${profile.employeeCode || "Staff"} claimed the shift on ${whenOf(shift.startsAt)}.`,
+  });
+
   return claim.toObject();
 };
 
@@ -1110,6 +1123,50 @@ const claimDetailStages = [
   },
 ];
 
+const emptyClaimsPage = (page, limit) => ({
+  data: [],
+  meta: {
+    ...generateMeta(page, limit, 0),
+    counts: emptyShiftClaimStatusCounts(),
+  },
+});
+
+const staffIdsMatchingNameOrEmail = async (staffMatch, keyword) => {
+  const term = String(keyword || "").trim();
+  if (!term) return null;
+
+  const regex = {
+    $regex: term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    $options: "i",
+  };
+  const rows = await StaffProfile.aggregate([
+    { $match: staffMatch },
+    {
+      $lookup: {
+        from: User.collection.name,
+        localField: "userId",
+        foreignField: "_id",
+        pipeline: [
+          { $match: { $or: [{ name: regex }, { email: regex }] } },
+          { $project: { _id: 1 } },
+        ],
+        as: "user",
+      },
+    },
+    { $match: { user: { $ne: [] } } },
+    { $project: { _id: 1 } },
+  ]);
+  return rows.map((row) => row._id);
+};
+
+const toClaimObjectId = (value, errorKey) => {
+  if (value == null || String(value).trim() === "") return null;
+  if (!mongoose.Types.ObjectId.isValid(String(value))) {
+    throw new AppError(errorKey, 400);
+  }
+  return new mongoose.Types.ObjectId(String(value));
+};
+
 const listClaims = async ({
   organizationId,
   page,
@@ -1117,34 +1174,49 @@ const listClaims = async ({
   skip,
   status,
   shiftId,
+  branchId,
+  keyword,
   actor,
 }) => {
   const match = {
     organizationId: new mongoose.Types.ObjectId(String(organizationId)),
   };
 
-  if (shiftId) match.shiftId = new mongoose.Types.ObjectId(String(shiftId));
+  const shiftOid = toClaimObjectId(shiftId, "invalid_shift_id");
+  if (shiftOid) match.shiftId = shiftOid;
 
   if (actor) {
     const standing = await actorStanding(actor, organizationId);
-    if (standing.branchId) {
-      match.branchId = standing.branchId;
-    }
+    const scopedBranchId = scopeBranchFilter(standing, branchId);
+    const branchOid = toClaimObjectId(
+      scopedBranchId || branchId,
+      "invalid_branch_id",
+    );
+    if (branchOid) match.branchId = branchOid;
+
     const inScope = await applyLineManagerStaffScope({
       match,
       standing,
       actor,
       organizationId,
     });
-    if (!inScope) {
-      return {
-        data: [],
-        meta: {
-          ...generateMeta(page, limit, 0),
-          counts: emptyShiftClaimStatusCounts(),
-        },
-      };
-    }
+    if (!inScope) return emptyClaimsPage(page, limit);
+  } else {
+    const branchOid = toClaimObjectId(branchId, "invalid_branch_id");
+    if (branchOid) match.branchId = branchOid;
+  }
+
+  const namedStaffIds = await staffIdsMatchingNameOrEmail(
+    {
+      organizationId: match.organizationId,
+      ...(match.branchId ? { branchId: match.branchId } : {}),
+      ...(match.staffId ? { _id: match.staffId } : {}),
+    },
+    keyword,
+  );
+  if (namedStaffIds) {
+    if (!namedStaffIds.length) return emptyClaimsPage(page, limit);
+    match.staffId = { $in: namedStaffIds };
   }
 
   const countMatch = { ...match };

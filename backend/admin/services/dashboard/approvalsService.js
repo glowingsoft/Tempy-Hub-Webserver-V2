@@ -19,7 +19,6 @@ const {
   VisitSessionStatus,
   VisitMethod,
   ShiftStatus,
-  ShiftClaimStatus,
 } = require("@models/domainEnums");
 const { requireManageableResident } = require("@adminServices/family/familyService");
 const {
@@ -30,6 +29,7 @@ const familyModerationService = require("@adminServices/family/familyModerationS
 const familyStaffService = require("@adminServices/family/familyStaffService");
 const visitSessionService = require("@adminServices/visitors/visitSessionService");
 const shiftService = require("@adminServices/rota/shiftService");
+const { canDecideClaim } = require("@adminServices/rota/shiftClaimHours");
 const leaveService = require("@adminServices/leave/leaveService");
 
 const TAB_NAMES = ["visitors", "shifts", "leave", "photos", "joins"];
@@ -490,7 +490,7 @@ const shiftClaimScreen = async (claim) => {
     },
     contractedHours: { hours: contracted, label: hoursLabel(contracted) },
     visaHourCap: { hours: null, label: "None" },
-    canDecide: claim.status === ShiftClaimStatus.PENDING,
+    canDecide: canDecideClaim(claim),
   };
 };
 

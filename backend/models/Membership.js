@@ -39,6 +39,7 @@ const membershipSchema = new mongoose.Schema(
 );
 
 membershipSchema.index({ branchId: 1, role: 1 });
+membershipSchema.index({ organizationId: 1, branchId: 1, createdAt: -1 });
 
 /**
  * One active role per person per organisation (1 email = 1 role).
@@ -49,6 +50,18 @@ membershipSchema.index(
   {
     unique: true,
     partialFilterExpression: { status: ActiveInactiveStatus.ACTIVE },
+  }
+);
+
+/** One active Site Manager per site. */
+membershipSchema.index(
+  { organizationId: 1, branchId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      role: MembershipRole.SITE_MANAGER,
+      status: ActiveInactiveStatus.ACTIVE,
+    },
   }
 );
 

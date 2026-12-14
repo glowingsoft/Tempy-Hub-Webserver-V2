@@ -153,6 +153,7 @@ const listInvitations = async (req, res) => {
       skip,
       status: req.query.status,
       keyword: req.query.keyword,
+      branchId: req.query.branchId,
     });
 
     return sendResponse({

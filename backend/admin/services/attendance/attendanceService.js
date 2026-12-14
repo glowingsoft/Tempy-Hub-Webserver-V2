@@ -41,6 +41,8 @@ const {
   createScheduledShiftFromAttendance,
 } = require("@adminServices/rota/shiftService");
 const { toPublicImageUrl } = require("@utils/imageHelper");
+const { notifyStaff, dayOf } = require("@adminServices/staff/staffNotify");
+const { NotificationTypes } = require("@models/Notifications");
 const signOutReminder = require("@adminServices/siteLive/signOutReminder");
 const {
   actorStanding,
@@ -2175,6 +2177,17 @@ const rejectRosterForDay = async ({
   day.rosterReviewedBy = actor._id;
   day.rosterReviewedAt = new Date();
   await day.save();
+
+  await notifyStaff({
+    staffId: day.staffId,
+    subjectId: actor._id,
+    type: NotificationTypes.ROSTER_UPDATE,
+    objectId: day._id,
+    objectType: "attendanceDay",
+    title: "Roster request rejected",
+    body: `Your unscheduled attendance on ${dayOf(day.workDate || day.clockInAt)} was not added to the roster.`,
+  });
+
   return day.toObject();
 };
 

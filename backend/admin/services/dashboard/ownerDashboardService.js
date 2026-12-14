@@ -1,5 +1,7 @@
 const moment = require("moment-timezone");
 const { toObjectId } = require("@appServices/family/familyPipeline");
+const { AppError } = require("@services/_errors/AppError");
+const mongoose = require("mongoose");
 const { Branch } = require("@models/Branch");
 const { Organization } = require("@models/Organization");
 const { ModuleDefinition } = require("@models/ModuleDefinition");
@@ -47,10 +49,7 @@ const {
   StaffProfileStatus,
   VisitSessionStatus,
 } = require("@models/domainEnums");
-const {
-  getWorkforcePeriod,
-  resolvePeriod,
-} = require("@adminServices/statistics/statisticsService");
+const { getWorkforcePeriod } = require("@adminServices/statistics/statisticsService");
 
 const TZ = "Europe/London";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -62,20 +61,92 @@ const LEAVE_GROUPS = [
   { key: "sick", label: "Sick leave", types: [LeaveType.SICK] },
   { key: "unpaid", label: "Unpaid leave", types: [LeaveType.UNPAID] },
 ];
+const OWNER_PERIODS = ["thisWeek", "thisMonth", "thisQuarter"];
+
+const parseOwnerPeriod = (period) => {
+  const value = period == null || String(period).trim() === "" ? "thisWeek" : String(period);
+  if (!OWNER_PERIODS.includes(value)) {
+    throw new AppError("invalid_statistics_period", 400);
+  }
+  return value;
+};
+
+const dashboardRange = (period, now) => {
+  const cursor = moment.tz(now, TZ);
+  if (period === "thisWeek") {
+    const start = cursor.clone().startOf("isoWeek");
+    return { start: start.toDate(), end: start.clone().add(7, "days").toDate() };
+  }
+  if (period === "thisMonth") {
+    const start = cursor.clone().startOf("month");
+    return { start: start.toDate(), end: start.clone().add(1, "month").toDate() };
+  }
+  const start = cursor.clone().startOf("quarter");
+  return { start: start.toDate(), end: start.clone().add(1, "quarter").toDate() };
+};
+
+const parseBranchId = (branchId) => {
+  if (branchId == null || String(branchId).trim() === "") return null;
+  if (!mongoose.Types.ObjectId.isValid(String(branchId))) {
+    throw new AppError("invalid_branch_id", 400);
+  }
+  return toObjectId(branchId);
+};
+
+const siteMatch = (branchId) => (branchId ? { branchId } : {});
 
 const percentOf = (part, whole) =>
   whole > 0 ? Math.round((part / whole) * 100) : null;
 const localDay = (date) => moment.tz(date, TZ).format("YYYY-MM-DD");
 const utcDay = (date) => new Date(date).toISOString().slice(0, 10);
+const attendanceKey = (period, date) =>
+  period === "thisQuarter"
+    ? moment.tz(date, TZ).format("YYYY-MM")
+    : localDay(date);
+const workDateKey = (period, workDate) =>
+  period === "thisQuarter" ? utcDay(workDate).slice(0, 7) : utcDay(workDate);
+
+const attendanceBuckets = (period, range) => {
+  const start = moment.tz(range.start, TZ);
+  const end = moment.tz(range.end, TZ);
+  if (period === "thisWeek") {
+    return DAYS.map((label, index) => {
+      const day = start.clone().add(index, "days");
+      return { day: label, key: day.format("YYYY-MM-DD") };
+    });
+  }
+  if (period === "thisMonth") {
+    const buckets = [];
+    const cursor = start.clone();
+    while (cursor.isBefore(end)) {
+      buckets.push({
+        day: cursor.format("D"),
+        key: cursor.format("YYYY-MM-DD"),
+      });
+      cursor.add(1, "day");
+    }
+    return buckets;
+  }
+  const buckets = [];
+  const cursor = start.clone().startOf("month");
+  while (cursor.isBefore(end)) {
+    buckets.push({
+      day: cursor.format("MMM"),
+      key: cursor.format("YYYY-MM"),
+    });
+    cursor.add(1, "month");
+  }
+  return buckets;
+};
 
 const countOf = async (model, match) => {
   const [row] = await model.aggregate([{ $match: match }, { $count: "count" }]);
   return row?.count ?? 0;
 };
 
-const staffProfileCounts = async (organizationId) => {
+const staffProfileCounts = async (match) => {
   const [row] = await StaffProfile.aggregate([
-    { $match: { organizationId } },
+    { $match: match },
     {
       $facet: {
         total: [{ $count: "count" }],
@@ -97,21 +168,26 @@ const humanise = (slug) =>
     .replace(/([A-Z])/g, " $1")
     .replace(/^./, (letter) => letter.toUpperCase());
 
-const attendanceWeek = async ({ organization, branchIds, now }) => {
-  const start = moment.tz(now, TZ).startOf("isoWeek");
-  const days = DAYS.map((label, index) => {
-    const day = start.clone().add(index, "days");
-    return { label, date: day.format("YYYY-MM-DD") };
-  });
-  const end = start.clone().add(7, "days");
+const attendanceSeries = async ({
+  organization,
+  branchIds,
+  range,
+  period,
+  now,
+}) => {
+  const buckets = attendanceBuckets(period, range);
+  if (!branchIds.length) {
+    return buckets.map(({ day }) => ({ day, present: 0, absent: 0 }));
+  }
   const [shifts, attended] = await Promise.all([
     Shift.aggregate([
       {
         $match: {
           organizationId: organization,
+          ...(branchIds.length === 1 ? { branchId: branchIds[0] } : {}),
           status: ShiftStatus.SCHEDULED,
           staffId: { $ne: null },
-          startsAt: { $gte: start.toDate(), $lt: end.toDate() },
+          startsAt: { $gte: range.start, $lt: range.end },
         },
       },
       { $project: { _id: 0, staffId: 1, startsAt: 1 } },
@@ -120,10 +196,7 @@ const attendanceWeek = async ({ organization, branchIds, now }) => {
       {
         $match: {
           branchId: { $in: branchIds },
-          workDate: {
-            $gte: new Date(`${days[0].date}T00:00:00Z`),
-            $lt: new Date(`${end.format("YYYY-MM-DD")}T00:00:00Z`),
-          },
+          workDate: { $gte: range.start, $lt: range.end },
         },
       },
       { $project: { _id: 0, staffId: 1, workDate: 1 } },
@@ -134,7 +207,7 @@ const attendanceWeek = async ({ organization, branchIds, now }) => {
   shifts
     .filter((shift) => new Date(shift.startsAt) <= now)
     .forEach((shift) => {
-      const key = localDay(shift.startsAt);
+      const key = attendanceKey(period, shift.startsAt);
       scheduled.set(
         key,
         new Set([...(scheduled.get(key) || []), String(shift.staffId)]),
@@ -142,39 +215,36 @@ const attendanceWeek = async ({ organization, branchIds, now }) => {
     });
   const present = new Map();
   attended.forEach((row) => {
-    const key = utcDay(row.workDate);
+    const key = workDateKey(period, row.workDate);
     present.set(
       key,
       new Set([...(present.get(key) || []), String(row.staffId)]),
     );
   });
 
-  const today = localDay(now);
-  return days.map(({ label, date }) => {
-    if (date > today) return { day: label, present: null, absent: null };
-    const here = present.get(date) || new Set();
-    const expected = scheduled.get(date) || new Set();
+  const todayKey = attendanceKey(period, now);
+  return buckets.map(({ day, key }) => {
+    if (key > todayKey) return { day, present: null, absent: null };
+    const here = present.get(key) || new Set();
+    const expected = scheduled.get(key) || new Set();
     return {
-      day: label,
+      day,
       present: here.size,
       absent: [...expected].filter((id) => !here.has(id)).length,
     };
   });
 };
 
-const leaveBreakdown = async ({ organization, now }) => {
-  const year = moment.tz(now, TZ).year();
+const leaveBreakdown = async ({ organization, branchId, range }) => {
   const rows = await LeaveRequest.aggregate([
     {
       $match: {
         organizationId: organization,
+        ...siteMatch(branchId),
         status: {
           $in: [LeaveRequestStatus.APPROVED, LeaveRequestStatus.CLOSED],
         },
-        startDate: {
-          $gte: new Date(Date.UTC(year, 0, 1)),
-          $lt: new Date(Date.UTC(year + 1, 0, 1)),
-        },
+        startDate: { $gte: range.start, $lt: range.end },
       },
     },
     { $group: { _id: "$leaveType", days: { $sum: "$totalDays" } } },
@@ -205,12 +275,13 @@ const leaveBreakdown = async ({ organization, now }) => {
   }));
 };
 
-const staffByDepartment = async ({ organization, totalStaff }) => {
+const staffByDepartment = async ({ organization, branchId, totalStaff }) => {
   const [rows, departments] = await Promise.all([
     StaffProfile.aggregate([
       {
         $match: {
           organizationId: organization,
+          ...siteMatch(branchId),
           status: StaffProfileStatus.ACTIVE,
         },
       },
@@ -240,13 +311,14 @@ const staffByDepartment = async ({ organization, totalStaff }) => {
   };
 };
 
-const evacuationRisk = async ({ organization }) => {
+const evacuationRisk = async ({ organization, branchId }) => {
   const admittedResidents = await countOf(Resident, {
     organizationId: organization,
+    ...siteMatch(branchId),
     admissionStatus: AdmissionStatus.ADMITTED,
   });
   const rows = await PeepRecord.aggregate([
-    { $match: { organizationId: organization } },
+    { $match: { organizationId: organization, ...siteMatch(branchId) } },
     {
       $lookup: {
         from: Resident.collection.name,
@@ -310,17 +382,8 @@ const activeModules = async ({ organization, now }) => {
   };
 };
 
-const fireDrills = async ({ branchIds, now }) => {
-  const quarterStart = new Date(
-    Date.UTC(now.getUTCFullYear(), Math.floor(now.getUTCMonth() / 3) * 3, 1),
-  );
-  const quarterEnd = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      Math.floor(now.getUTCMonth() / 3) * 3 + 3,
-      1,
-    ),
-  );
+const fireDrills = async ({ branchIds, range, now }) => {
+  if (!branchIds.length) return { completed: 0, overdueSites: 0 };
   const rows = await EvacuationEvent.aggregate([
     {
       $match: {
@@ -333,13 +396,13 @@ const fireDrills = async ({ branchIds, now }) => {
       $group: {
         _id: "$branchId",
         last: { $max: "$startedAt" },
-        thisQuarter: {
+        inPeriod: {
           $sum: {
             $cond: [
               {
                 $and: [
-                  { $gte: ["$startedAt", quarterStart] },
-                  { $lt: ["$startedAt", quarterEnd] },
+                  { $gte: ["$startedAt", range.start] },
+                  { $lt: ["$startedAt", range.end] },
                 ],
               },
               1,
@@ -353,7 +416,7 @@ const fireDrills = async ({ branchIds, now }) => {
   const cutoff = new Date(now.getTime() - DRILL_OVERDUE_DAYS * DAY_MS);
   const lastBySite = new Map(rows.map((row) => [String(row._id), row.last]));
   return {
-    completed: rows.reduce((sum, row) => sum + row.thisQuarter, 0),
+    completed: rows.reduce((sum, row) => sum + row.inPeriod, 0),
     overdueSites: branchIds.filter(
       (id) =>
         !lastBySite.get(String(id)) ||
@@ -566,7 +629,14 @@ const complianceSnapshot = async ({
   const supervision = meetingScores(supervisionStandings, now);
   const appraisal = meetingScores(appraisalStandings, now);
   return {
-    detail: { staff, cells, supervisionStandings, appraisalStandings },
+    detail: {
+      staff,
+      cells,
+      supervisionStandings,
+      appraisalStandings,
+      supervisions,
+      appraisals: appraisalMeetings,
+    },
     competency: requirementScores(
       cells.filter((cell) => cell.type === RequirementType.COMPETENCY),
     ),
@@ -590,15 +660,22 @@ const complianceSnapshot = async ({
   };
 };
 
-const workforceUtilisation = async ({ organization, branchIds, now }) => {
-  const monthStart = moment.tz(now, TZ).startOf("month");
-  const monthEnd = monthStart.clone().add(1, "month");
+const workforceUtilisation = async ({
+  organization,
+  branchIds,
+  range,
+  now,
+}) => {
+  if (!branchIds.length) {
+    return { attendance: percentOf(0, 0), utilization: percentOf(0, 0) };
+  }
   const [shifts, attended] = await Promise.all([
     Shift.aggregate([
       {
         $match: {
           organizationId: organization,
-          startsAt: { $gte: monthStart.toDate(), $lt: monthEnd.toDate() },
+          ...(branchIds.length === 1 ? { branchId: branchIds[0] } : {}),
+          startsAt: { $gte: range.start, $lt: range.end },
           status: {
             $in: [
               ShiftStatus.SCHEDULED,
@@ -614,10 +691,7 @@ const workforceUtilisation = async ({ organization, branchIds, now }) => {
       {
         $match: {
           branchId: { $in: branchIds },
-          workDate: {
-            $gte: new Date(`${monthStart.format("YYYY-MM-DD")}T00:00:00Z`),
-            $lt: new Date(`${monthEnd.format("YYYY-MM-DD")}T00:00:00Z`),
-          },
+          workDate: { $gte: range.start, $lt: range.end },
         },
       },
       { $project: { _id: 0, staffId: 1, workDate: 1 } },
@@ -676,18 +750,34 @@ const openShifts = ({ organization, now, branchId = null, include = {} }) =>
     },
   ]);
 
-const getOwnerDashboard = async ({ organizationId, now = new Date() }) => {
+const getOwnerDashboard = async ({
+  organizationId,
+  branchId: requestedBranchId,
+  period: requestedPeriod,
+  now = new Date(),
+}) => {
   const organization = toObjectId(organizationId);
+  const period = parseOwnerPeriod(requestedPeriod);
+  const range = dashboardRange(period, now);
+  const branchId = parseBranchId(requestedBranchId);
   const own = { organizationId: organization };
+  const site = siteMatch(branchId);
+  const staffScope = { ...own, ...site };
+
   const branches = await Branch.aggregate([
-    { $match: own },
+    { $match: { ...own, ...(branchId ? { _id: branchId } : {}) } },
     { $project: { timezone: 1 } },
   ]);
+  if (branchId && !branches.length) throw new AppError("branch_not_found", 404);
+
   const branchIds = branches.map((branch) => branch._id);
   const branchZones = new Map(
     branches.map((branch) => [String(branch._id), branch.timezone]),
   );
   const today = moment.tz(now, TZ);
+  const peopleOnBranches = branchIds.length
+    ? { branchId: { $in: branchIds } }
+    : { branchId: { $in: [] } };
 
   const [
     staffCounts,
@@ -705,10 +795,14 @@ const getOwnerDashboard = async ({ organizationId, now = new Date() }) => {
     shifts,
     retention,
   ] = await Promise.all([
-    staffProfileCounts(organization),
-    countOf(Resident, { ...own, admissionStatus: AdmissionStatus.ADMITTED }),
+    staffProfileCounts(staffScope),
+    countOf(Resident, {
+      ...own,
+      ...site,
+      admissionStatus: AdmissionStatus.ADMITTED,
+    }),
     countOf(VisitSession, {
-      branchId: { $in: branchIds },
+      ...peopleOnBranches,
       type: ExternalPersonType.VISITOR,
       status: {
         $in: [VisitSessionStatus.ON_SITE, VisitSessionStatus.CHECKED_OUT],
@@ -719,31 +813,42 @@ const getOwnerDashboard = async ({ organizationId, now = new Date() }) => {
       },
     }),
     countOf(ExternalPerson, {
-      branchId: { $in: branchIds },
+      ...peopleOnBranches,
       type: ExternalPersonType.CONTRACTOR,
     }),
     countOf(ExternalPerson, {
-      branchId: { $in: branchIds },
+      ...peopleOnBranches,
       type: ExternalPersonType.PROFESSIONAL,
     }),
-    attendanceWeek({ organization, branchIds, now }),
-    leaveBreakdown({ organization, now }),
-    evacuationRisk({ organization }),
+    attendanceSeries({ organization, branchIds, range, period, now }),
+    leaveBreakdown({ organization, branchId, range }),
+    evacuationRisk({ organization, branchId }),
     activeModules({ organization, now }),
-    fireDrills({ branchIds, now }),
-    complianceSnapshot({ organization, branchZones, now }),
-    workforceUtilisation({ organization, branchIds, now }),
-    openShifts({ organization, now }),
-    getWorkforcePeriod(own, resolvePeriod("thisMonth", now)),
+    fireDrills({ branchIds, range, now }),
+    complianceSnapshot({
+      organization,
+      branchZones,
+      now,
+      branchId,
+    }),
+    workforceUtilisation({ organization, branchIds, range, now }),
+    openShifts({ organization, now, branchId }),
+    getWorkforcePeriod(staffScope, range),
   ]);
 
   const { totalStaff, activeStaff } = staffCounts;
   const departments = await staffByDepartment({
     organization,
+    branchId,
     totalStaff: activeStaff,
   });
 
   return {
+    scope: {
+      period,
+      branchId: branchId || null,
+      range: { start: range.start, end: range.end },
+    },
     summary: {
       totalStaff,
       activeStaff,
@@ -751,17 +856,19 @@ const getOwnerDashboard = async ({ organizationId, now = new Date() }) => {
       todayVisitors,
       totalContractors: contractors,
       totalProfessionals: professionals,
+      activeSites: branchIds.length,
+      agencyShiftsFilled: 0,
     },
     attendance: week,
     leaveBreakdown: leave,
     staffByDepartment: departments,
     workforceOverview: {
-      attendance: utilisation.attendance,
-      compliance: standing.competency.compliantPercent,
-      training: standing.training.compliantPercent,
+      attendance: utilisation.attendance ?? 0,
+      compliance: standing.competency.compliantPercent ?? 0,
+      training: standing.training.compliantPercent ?? 0,
       retention: Math.round(retention.retentionRate),
-      utilization: utilisation.utilization,
-      satisfaction: null,
+      utilization: utilisation.utilization ?? 0,
+      satisfaction: 0,
     },
     evacuationRisk: risk,
     activeModules: modules,
@@ -782,4 +889,10 @@ const getOwnerDashboard = async ({ organizationId, now = new Date() }) => {
   };
 };
 
-module.exports = { getOwnerDashboard, complianceSnapshot, openShifts };
+module.exports = {
+  getOwnerDashboard,
+  complianceSnapshot,
+  openShifts,
+  parseOwnerPeriod,
+  dashboardRange,
+};

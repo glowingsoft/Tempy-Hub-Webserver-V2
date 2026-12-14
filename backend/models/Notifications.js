@@ -34,6 +34,17 @@ const NotificationTypes = {
   MEETING_BOOKED: "meetingBooked",
   ANNOUNCEMENT: "announcement",
   RESIDENT_OVERDUE: "residentOverdue",
+  LEAVE_SICKNESS_REPORTED: "leaveSicknessReported",
+  LEAVE_REQUEST_PENDING: "leaveRequestPending",
+  SHIFT_CLAIM_PENDING: "shiftClaimPending",
+  EVIDENCE_PENDING: "evidencePending",
+  EVIDENCE_UPDATE: "evidenceUpdate",
+  ROSTER_UPDATE: "rosterUpdate",
+  MEETING_DUE: "meetingDue",
+  REQUIREMENT_DUE: "requirementDue",
+  REPORTED_POST: "reportedPost",
+  KIOSK_OFFLINE: "kioskOffline",
+  INVITE_ACCEPTED: "inviteAccepted",
 };
 
 // Define the NotificationSchema

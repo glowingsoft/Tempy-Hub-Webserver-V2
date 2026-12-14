@@ -425,6 +425,21 @@ const assignExistingBranchManager = async ({
     keepUserId: userId,
   });
 
+  await StaffInvitation.updateMany(
+    {
+      organizationId,
+      branchId,
+      role: MembershipRole.SITE_MANAGER,
+      status: StaffInvitationStatus.PENDING,
+    },
+    {
+      $set: {
+        status: StaffInvitationStatus.REVOKED,
+        revokedAt: new Date(),
+      },
+    }
+  );
+
   const existing = await Membership.findOne({
     userId,
     organizationId,
@@ -456,7 +471,14 @@ const assignExistingBranchManager = async ({
         status: ActiveInactiveStatus.ACTIVE,
       });
     } catch (error) {
-      if (error.code === 11000) throw new AppError("membership_already_exists", 409);
+      if (error.code === 11000) {
+        throw new AppError(
+          error.keyPattern?.branchId
+            ? "site_already_has_manager"
+            : "membership_already_exists",
+          409
+        );
+      }
       throw error;
     }
   }

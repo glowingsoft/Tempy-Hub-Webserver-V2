@@ -1,47 +1,23 @@
 {
-  "cSpell.enabled": false,
-  "cSpell.diagnosticLevel": "Off",
-  "editor.links": false,
-  "editor.occurrencesHighlight": "off",
-  "editor.selectionHighlight": false,
-  "editor.semanticHighlighting.enabled": false,
-  "editor.unicodeHighlight.ambiguousCharacters": false,
-  "editor.unicodeHighlight.invisibleCharacters": false,
-  "errorLens.enabled": false,
-  "editor.semanticTokenColorCustomizations": {
-    "enabled": true,
-    "rules": {
-      "*": { "underline": false, "strikethrough": false },
-      "property": { "underline": false, "strikethrough": false },
-      "variable": { "underline": false, "strikethrough": false },
-      "parameter": { "underline": false, "strikethrough": false },
-      "member": { "underline": false, "strikethrough": false }
-    }
-  },
-  "[javascript]": {
-    "editor.semanticHighlighting.enabled": false
-  },
-  "files.watcherExclude": {
-    "**/node_modules/**": true,
-    "**/logs/**": true,
-    "**/uploads/**": true,
-    "**/coverage/**": true,
-    "**/.git/**": true,
-    "**/swagger/swagger_output.json": true,
-    "**/postman_collection/*.json": true
-  },
   "search.exclude": {
-    "**/node_modules": true,
-    "**/logs": true,
-    "**/uploads": true,
-    "**/package-lock.json": true,
-    "**/swagger/swagger_output.json": true,
-    "**/postman_collection/*.json": true,
-    "**/docs": true
+    "**/.sst": true
   },
-  "files.exclude": {
-    "**/logs": true,
-    "**/uploads": true,
-    "**/node_modules": true
+  "task.allowAutomaticTasks": true,
+  "typescript.tsserver.experimental.enableProjectDiagnostics": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "typescript.preferences.importModuleSpecifier": "relative",
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "debug.openDebug": "neverOpen",
+  "problems.autoReveal": true,
+  "terminal.integrated.hideOnStartup": "always",
+  "terminal.integrated.defaultProfile.windows": "Command Prompt",
+  "terminal.integrated.inheritEnv": false,
+  "jestrunner.configPath": "jest.unit.config.cjs",
+  "compile-hero.disable-compile-files-on-did-save-code": true,
+  "tasks": {
+    "label": "lint on open",
+    "type": "shell",
+    "command": "npm run lint",
+    "runOn": "folderOpen"
   }
 }

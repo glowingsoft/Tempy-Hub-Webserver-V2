@@ -2178,6 +2178,7 @@ const rejectRosterForDay = async ({
   day.rosterReviewedAt = new Date();
   await day.save();
 
+  const branch = await Branch.findById(day.branchId).select("timezone").lean();
   await notifyStaff({
     staffId: day.staffId,
     subjectId: actor._id,
@@ -2185,7 +2186,7 @@ const rejectRosterForDay = async ({
     objectId: day._id,
     objectType: "attendanceDay",
     title: "Roster request rejected",
-    body: `Your unscheduled attendance on ${dayOf(day.workDate || day.clockInAt)} was not added to the roster.`,
+    body: `Your unscheduled attendance on ${dayOf(day.workDate || day.clockInAt, branch?.timezone)} was not added to the roster.`,
   });
 
   return day.toObject();

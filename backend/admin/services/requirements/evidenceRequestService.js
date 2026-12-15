@@ -72,8 +72,13 @@ const actorStaffProfile = async (actor, organizationId) => {
   return profile;
 };
 
+const MAX_EVIDENCE_FILES = 5;
+
 const filesFrom = (documents) => {
   const list = Array.isArray(documents) ? documents : documents ? [documents] : [];
+  if (list.length > MAX_EVIDENCE_FILES) {
+    throw new AppError("too_many_files", 400, { max: MAX_EVIDENCE_FILES });
+  }
   return list.map(parseStoredFile);
 };
 

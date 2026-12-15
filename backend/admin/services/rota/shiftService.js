@@ -370,7 +370,7 @@ const assertNoStaffOverlap = async (shift) => {
   if (clash) throw new AppError("shift_overlaps_existing", 409);
 };
 
-const notifyShiftAssigned = ({ staffId, subjectId, shift }) => {
+const notifyShiftAssigned = ({ staffId, subjectId, shift, timezone }) => {
   if (!staffId || !shift) return Promise.resolve();
   return notifyStaff({
     staffId,
@@ -379,7 +379,7 @@ const notifyShiftAssigned = ({ staffId, subjectId, shift }) => {
     objectId: shift._id,
     objectType: "shift",
     title: "You have been booked on a shift",
-    body: `You have been assigned the shift on ${whenOf(shift.startsAt)}.`,
+    body: `You have been assigned the shift on ${whenOf(shift.startsAt, timezone)}.`,
   });
 };
 
@@ -594,6 +594,7 @@ const createShift = async ({
       staffId,
       subjectId: actor._id,
       shift,
+      timezone,
     });
   }
   return withDetails;
@@ -809,6 +810,7 @@ const updateShift = async ({
       staffId: shift.staffId,
       subjectId: actor._id,
       shift,
+      timezone: await branchTimezone(shift.branchId),
     });
   }
   const [withDetails] = await attachShiftDetails([shift.toObject()]);
@@ -1034,7 +1036,7 @@ const createClaim = async ({ userId, organizationId, shiftId, note }) => {
     objectId: claim._id,
     objectType: "shiftClaim",
     title: "Shift claim waiting",
-    body: `${profile.employeeCode || "Staff"} claimed the shift on ${whenOf(shift.startsAt)}.`,
+    body: `${profile.employeeCode || "Staff"} claimed the shift on ${whenOf(shift.startsAt, await branchTimezone(shift.branchId))}.`,
   });
 
   return claim.toObject();
@@ -1357,7 +1359,7 @@ const approveClaim = async ({
     objectId: claim._id,
     objectType: "shiftClaim",
     title: "Shift claim approved",
-    body: `Your claim for the shift on ${whenOf(shift.startsAt)} was approved.`,
+    body: `Your claim for the shift on ${whenOf(shift.startsAt, await branchTimezone(shift.branchId))} was approved.`,
   });
 
   const [shiftDetails] = await attachShiftDetails([shift.toObject()]);
@@ -1409,7 +1411,7 @@ const rejectClaim = async ({
     objectType: "shiftClaim",
     title: "Shift claim rejected",
     body: shift?.startsAt
-      ? `Your claim for the shift on ${whenOf(shift.startsAt)} was not approved.`
+      ? `Your claim for the shift on ${whenOf(shift.startsAt, await branchTimezone(shift.branchId))} was not approved.`
       : "Your shift claim was not approved.",
   });
 

@@ -6,6 +6,7 @@ const { RequirementRecord } = require("@models/RequirementRecord");
 const { StaffProfile } = require("@models/StaffProfile");
 const { Membership } = require("@models/Membership");
 const { Organization } = require("@models/Organization");
+const { Branch } = require("@models/Branch");
 const { JobTitle } = require("@models/JobTitle");
 const { Department } = require("@models/Department");
 const { User } = require("@models/UserModel");
@@ -573,10 +574,20 @@ const createAssignments = async ({
     staffId: { $in: ids },
   }).lean();
 
+  const created = assignments.filter(
+    (row) => new Date(row.assignedAt).getTime() === assignedAt.getTime(),
+  );
+  const branchIds = [
+    ...new Set(created.map((row) => String(row.branchId)).filter(Boolean)),
+  ];
+  const branches = branchIds.length
+    ? await Branch.find({ _id: { $in: branchIds } }).select("timezone").lean()
+    : [];
+  const tzByBranch = new Map(
+    branches.map((row) => [String(row._id), row.timezone]),
+  );
   await Promise.all(
-    assignments
-      .filter((row) => new Date(row.assignedAt).getTime() === assignedAt.getTime())
-      .map((row) =>
+    created.map((row) =>
       notifyStaff({
         staffId: row.staffId,
         subjectId: actor._id,
@@ -584,9 +595,9 @@ const createAssignments = async ({
         objectId: row._id,
         objectType: "requirementAssignment",
         title: `New ${requirement.type} assigned`,
-        body: `${requirement.name} is due by ${dayOf(row.dueDate)}.`,
-      })
-    )
+        body: `${requirement.name} is due by ${dayOf(row.dueDate, tzByBranch.get(String(row.branchId)))}.`,
+      }),
+    ),
   );
 
   return {
@@ -746,6 +757,7 @@ const createRecord = async ({
       ? assignment.renewalMonthsOverride
       : requirement.renewalMonths;
   const files = Array.isArray(documents) ? documents.map(parseStoredFile) : [];
+  if (files.length > 5) throw new AppError("too_many_files", 400, { max: 5 });
   if (requirement.evidenceRequired && !files.length) {
     throw new AppError("document_file_required", 400);
   }

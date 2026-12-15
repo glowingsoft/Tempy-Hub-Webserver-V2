@@ -15,10 +15,11 @@ const { NotificationTypes } = require("@models/Notifications");
 
 const DEFAULT_TZ = "Europe/London";
 
-const dayOf = (date) => moment.utc(date).format("D MMM YYYY");
+const dayOf = (date, timezone) =>
+  moment.tz(date, timezone || DEFAULT_TZ).format("D MMM YYYY");
 
 const whenOf = (date, timezone) =>
-  moment.tz(date, timezone || DEFAULT_TZ).format("D MMM YYYY [at] HH:mm");
+  moment.tz(date, timezone || DEFAULT_TZ).format("D MMM YYYY [at] h:mm A");
 
 const uniqueReceivers = (receivers, subjectId) =>
   [

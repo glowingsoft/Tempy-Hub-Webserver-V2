@@ -21,7 +21,7 @@ const { inTransaction } = require("./familyLinkActions");
 const { notifyUploadWaiting } = require("./familyUploadNotifications");
 const { toObjectId, isValidObjectId, joinOne } = require("./familyPipeline");
 
-const MAX_PHOTOS = 10;
+const MAX_PHOTOS = 5;
 const MAX_MESSAGE_LENGTH = 500;
 const MAX_CLIENT_ID_LENGTH = 100;
 const REJECTED_KEEP_DAYS = 30;

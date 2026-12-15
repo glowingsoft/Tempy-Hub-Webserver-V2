@@ -9,7 +9,11 @@ const { FamilyUploadStatus, FamilyPostStatus } = require("@models/domainEnums");
 const { facetCount } = require("@utils/paginate");
 const { generateMeta } = require("@utils/responseUtil");
 const { toObjectId, joinOne } = require("./familyPipeline");
-const { reactionStats } = require("./familyWallPipeline");
+const {
+  reactionStats,
+  postIdsReportedBy,
+  notReportedByMe,
+} = require("./familyWallPipeline");
 
 const TimelineItemType = { UPLOAD: "upload", WALL_POST: "wallPost" };
 
@@ -137,6 +141,7 @@ const listTimeline = async ({
   familyPostsOnly = false,
 }) => {
   const residentId = toObjectId(link.residentId);
+  const hiddenIds = await postIdsReportedBy(userId);
 
   const [result] = await FamilyUpload.aggregate([
     { $match: { residentId, status: FamilyUploadStatus.APPROVED } },
@@ -164,6 +169,7 @@ const listTimeline = async ({
                     organizationId: toObjectId(link.organizationId),
                     taggedResidentIds: residentId,
                     status: FamilyPostStatus.PUBLISHED,
+                    ...notReportedByMe(hiddenIds),
                   },
                 },
                 {

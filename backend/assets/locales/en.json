@@ -133,6 +133,7 @@
   "wrong_token_audience": "This token is not valid for this application",
   "invalid_app_surface": "That login portal is not recognised",
   "role_not_allowed_for_surface": "This account cannot sign in to this application",
+  "web_only_role_mobile_login": "Owner and Super Admin accounts can only sign in on the web",
   "organization_scope_required": "An organization scope is required for this request",
   "branch_scope_required": "A branch scope is required for this request",
   "no_membership_for_scope": "You do not have access to this organization or branch",

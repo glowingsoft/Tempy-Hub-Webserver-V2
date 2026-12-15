@@ -718,7 +718,9 @@ const updatePost = async ({
       residentIds: tags,
     });
   }
-  await assertMediaUsable({ userId: actor._id, mediaIds: photos, postId });
+  if (mediaIds !== undefined) {
+    await assertMediaUsable({ userId: actor._id, mediaIds: photos, postId });
+  }
 
   await inTransaction(async (session) => {
     const updated = await FamilyPost.updateOne(

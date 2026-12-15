@@ -15,6 +15,8 @@ const {
   reactionStats,
   pinnedByMe,
   postPhotos,
+  postIdsReportedBy,
+  notReportedByMe,
 } = require("./familyWallPipeline");
 
 const MAX_SEEN_BATCH = 50;
@@ -102,10 +104,11 @@ const wallPostStages = ({ userId, linkedResidentIds }) => [
   },
 ];
 
-const listWall = ({ link, userId, links, page, limit, skip }) =>
-  paginateWithFacet({
+const listWall = async ({ link, userId, links, page, limit, skip }) => {
+  const hiddenIds = await postIdsReportedBy(userId);
+  return paginateWithFacet({
     model: FamilyPost,
-    match: visibleToLink(link),
+    match: { ...visibleToLink(link), ...notReportedByMe(hiddenIds) },
     page,
     limit,
     skip,
@@ -115,6 +118,7 @@ const listWall = ({ link, userId, links, page, limit, skip }) =>
       linkedResidentIds: links.map((l) => l.residentId),
     }),
   });
+};
 
 const reactionSummary = async ({ postId, userId }) => {
   const [stats] = await FamilyReaction.aggregate([

@@ -39,6 +39,7 @@ const {
 } = require("@models/domainEnums");
 const {
   assertSurfaceAccess,
+  assertWebPortalRoleNotOnMobile,
   normalizeSurface,
   surfaceFromAccess,
 } = require("./surfaceAccess");
@@ -441,6 +442,8 @@ const login = async ({
     resolvedSurface = surfaceFromAccess({ audience, access });
   }
 
+  assertWebPortalRoleNotOnMobile({ deviceType, access });
+
   user.timezone = timezone;
 
   const token = user.generateAuthToken(audience, resolvedSurface);
@@ -700,6 +703,12 @@ const socialAuth = async ({
       if (isLoginBlockedStatus(existingUser.accountState.status)) {
         throw new AppError("your_account_2", 403);
       }
+
+      const socialAccess = await resolveStaffAccess(existingUser);
+      assertWebPortalRoleNotOnMobile({
+        deviceType,
+        access: socialAccess,
+      });
 
       if (provider === "google" && !existingUser.googleId) {
         existingUser.googleId = socialId;

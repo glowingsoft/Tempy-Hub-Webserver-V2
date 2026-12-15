@@ -1,6 +1,16 @@
 const { FamilyReaction } = require("@models/FamilyReaction");
 const { FamilyPostPin } = require("@models/FamilyPostPin");
+const { FamilyPostReport } = require("@models/FamilyPostReport");
 const { toObjectId } = require("./familyPipeline");
+
+/** Wall posts this user reported — hidden on their family/wall feeds only. */
+const postIdsReportedBy = (userId) =>
+  userId
+    ? FamilyPostReport.distinct("postId", { reporterId: toObjectId(userId) })
+    : Promise.resolve([]);
+
+const notReportedByMe = (postIds = []) =>
+  postIds.length ? { _id: { $nin: postIds } } : {};
 
 /** reactionCount and, for the caller, reactedByMe, joined onto rows whose _id is a wall post. */
 const reactionStats = (userId = null) => [
@@ -78,4 +88,10 @@ const postPhotos = {
   },
 };
 
-module.exports = { reactionStats, pinnedByMe, postPhotos };
+module.exports = {
+  reactionStats,
+  pinnedByMe,
+  postPhotos,
+  postIdsReportedBy,
+  notReportedByMe,
+};

@@ -16,12 +16,12 @@ const sans = (value) => showable("Sans", value);
 const serif = (value) => showable("Serif-Bold", value);
 const firstWord = (name) => printable(name).trim().split(/\s+/)[0] || "";
 
-/** "The Hughes Family Gazette"; a resident known by one name gets "Margaret's Gazette". */
+/** "The Hughes Family Journal"; a resident known by one name gets "Margaret's Family Journal". */
 const gazetteTitle = (residentName) => {
   const parts = printable(residentName).trim().split(/\s+/).filter(Boolean);
   return parts.length > 1
-    ? `The ${parts[parts.length - 1]} Family Gazette`
-    : `${parts[0] || "Your"}'s Gazette`;
+    ? `The ${parts[parts.length - 1]} Family Journal`
+    : `${parts[0] || "Your"}'s Family Journal`;
 };
 
 const periodLabel = ({ periodStart, periodEnd, timezone }) => {

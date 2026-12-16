@@ -2,6 +2,8 @@ const cron = require("node-cron");
 const { acquireLock, releaseLock } = require("../redis/redisCache");
 const { isRedisUp } = require("../redis/redisConfig");
 const { runHeartbeatCron } = require("./jobs/heartbeat.cron");
+const { runComplianceDueCron } = require("./jobs/complianceDue.cron");
+const { runKioskOfflineCron } = require("./jobs/kioskOffline.cron");
 const { runAutoCheckoutCron } = require("./jobs/autoCheckout.cron");
 const { runResidentOverdueCron } = require("./jobs/residentOverdue.cron");
 const {
@@ -66,6 +68,22 @@ const startCrons = () => {
     ttlSec: 50,
     enabled: envFlag("CRON_HEARTBEAT", true),
     run: runHeartbeatCron,
+  });
+
+  registerJob({
+    name: "compliance-due",
+    schedule: process.env.CRON_COMPLIANCE_DUE_SCHEDULE || "0 7 * * *",
+    ttlSec: 50 * 60,
+    enabled: envFlag("CRON_COMPLIANCE_DUE", true),
+    run: runComplianceDueCron,
+  });
+
+  registerJob({
+    name: "kiosk-offline",
+    schedule: process.env.CRON_KIOSK_OFFLINE_SCHEDULE || "*/15 * * * *",
+    ttlSec: 800,
+    enabled: envFlag("CRON_KIOSK_OFFLINE", true),
+    run: runKioskOfflineCron,
   });
 
   registerJob({

@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const moment = require("moment-timezone");
 const { notifyStaff, notifyOrgManagers, dayOf, whenOf } = require("../staff/staffNotify");
+const { NotificationTypes } = require("@models/Notifications");
 const { LeaveRequest } = require("@models/LeaveRequest");
 const { LeaveEntitlement } = require("@models/LeaveEntitlement");
 const { StaffProfile } = require("@models/StaffProfile");
@@ -713,6 +714,23 @@ const createLeaveRequest = async ({
     createdBy: userId,
   });
 
+  const lineManager = profile.reportsToStaffId
+    ? await StaffProfile.findById(profile.reportsToStaffId).select("userId").lean()
+    : null;
+  await notifyOrgManagers({
+    organizationId,
+    branchId: leaveBranchId || profile.branchId,
+    includeOwner: false,
+    extraUserIds: lineManager?.userId ? [lineManager.userId] : [],
+    preference: "leaveAndSickness",
+    subjectId: userId,
+    type: NotificationTypes.LEAVE_REQUEST_PENDING,
+    objectId: request._id,
+    objectType: "leaveRequest",
+    title: "Leave request waiting",
+    body: `${profile.employeeCode || "Staff"} requested ${type} leave from ${dayOf(dates.startDate, timezone)} to ${dayOf(dates.endDate, timezone)}.`,
+  });
+
   return request.toObject();
 };
 
@@ -829,8 +847,9 @@ const reportSickness = async ({
     organizationId,
     branchId: profile.branchId,
     extraUserIds: lineManager?.userId ? [lineManager.userId] : [],
+    preference: "leaveAndSickness",
     subjectId: userId,
-    type: "leaveSicknessReported",
+    type: NotificationTypes.LEAVE_SICKNESS_REPORTED,
     objectId: request._id,
     objectType: "leaveRequest",
     title: "Staff reported sickness",
@@ -1301,6 +1320,7 @@ const approveLeaveRequest = async ({
     session.endSession();
   }
 
+  const timezone = await siteTimezone(scopeBranch);
   await notifyStaff({
     staffId: request.staffId,
     subjectId: actor._id,
@@ -1311,8 +1331,8 @@ const approveLeaveRequest = async ({
       ? "Leave request approved"
       : "Sickness confirmed",
     body: usesHolidayBalance(request.leaveType)
-      ? `Your ${request.leaveType} leave from ${dayOf(request.startDate)} to ${dayOf(request.endDate)} was approved.`
-      : `Your sickness from ${dayOf(request.startDate)} to ${dayOf(request.endDate)} was confirmed.`,
+      ? `Your ${request.leaveType} leave from ${dayOf(request.startDate, timezone)} to ${dayOf(request.endDate, timezone)} was approved.`
+      : `Your sickness from ${dayOf(request.startDate, timezone)} to ${dayOf(request.endDate, timezone)} was confirmed.`,
   });
 
   const [enriched] = await attachLeaveRequestDetails([request.toObject()]);
@@ -1362,6 +1382,9 @@ const rejectLeaveRequest = async ({
     );
   }
 
+  const timezone = await siteTimezone(
+    request.branchId || (await staffBranchForScope(request.staffId)),
+  );
   await notifyStaff({
     staffId: request.staffId,
     subjectId: actor._id,
@@ -1369,7 +1392,7 @@ const rejectLeaveRequest = async ({
     objectId: request._id,
     objectType: "leaveRequest",
     title: "Leave request rejected",
-    body: `Your ${request.leaveType} leave from ${dayOf(request.startDate)} to ${dayOf(request.endDate)} was not approved.`,
+    body: `Your ${request.leaveType} leave from ${dayOf(request.startDate, timezone)} to ${dayOf(request.endDate, timezone)} was not approved.`,
   });
 
   const [enriched] = await attachLeaveRequestDetails([request.toObject()]);

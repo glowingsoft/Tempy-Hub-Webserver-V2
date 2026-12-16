@@ -85,6 +85,21 @@ jobs:
             sudo chmod -R 755 ~/backend-dev
           "
 
+      - name: Deploy Firebase service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "FIREBASE_SERVICE_ACCOUNT secret is empty"
+            exit 1
+          fi
+          mkdir -p backend/secretAssets
+          printf '%s\n' "$FIREBASE_SERVICE_ACCOUNT" > backend/secretAssets/serviceAccountKey.json
+          ssh -i ~/.ssh/ec2_key.pem -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} "mkdir -p ~/backend-dev/backend/secretAssets"
+          scp -i ~/.ssh/ec2_key.pem -o StrictHostKeyChecking=no backend/secretAssets/serviceAccountKey.json ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:~/backend-dev/backend/secretAssets/serviceAccountKey.json
+          ssh -i ~/.ssh/ec2_key.pem -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} "chmod 600 ~/backend-dev/backend/secretAssets/serviceAccountKey.json"
+          rm -f backend/secretAssets/serviceAccountKey.json
+
       - name: Install dependencies
         run: |
           # Install dependencies if package.json was changed

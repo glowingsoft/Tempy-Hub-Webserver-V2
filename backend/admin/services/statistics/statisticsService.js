@@ -277,11 +277,15 @@ const getStatistics = async ({
     getWorkforcePeriod(staffScope, previousRange),
   ]);
 
+  const titleIdFromRow = (row) => {
+    const id = Object.prototype.hasOwnProperty.call(row._id || {}, "jobTitleId")
+      ? row._id.jobTitleId
+      : row._id;
+    return id ? String(id) : null;
+  };
   const titleIds = [
     ...new Set(
-      [...roleHires, ...monthlyHires]
-        .map((row) => String(row._id?.jobTitleId || row._id || ""))
-        .filter(Boolean),
+      [...roleHires, ...monthlyHires].map(titleIdFromRow).filter(Boolean),
     ),
   ];
   const titles = await JobTitle.find({

@@ -2,7 +2,7 @@ const multer = require("multer");
 const { sendResponse } = require("@utils/responseUtil");
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
-const MAX_BATCH_PHOTOS = 10;
+const MAX_BATCH_PHOTOS = 5;
 const MAX_BATCH_BYTES = 50 * 1024 * 1024;
 
 const isImage = (req, file, cb) => cb(null, /^image\//i.test(file.mimetype));
@@ -34,7 +34,7 @@ const receivePhoto = (req, res, next) =>
     return refusal(res, translationKey || "invalid_image");
   });
 
-/** Up to 10 images from the "files" field, 10 MB each and 50 MB together. */
+/** Up to 5 images from the "files" field, 10 MB each and 50 MB together. */
 const receivePhotos = (req, res, next) =>
   photosUpload(req, res, (error) => {
     if (error) {

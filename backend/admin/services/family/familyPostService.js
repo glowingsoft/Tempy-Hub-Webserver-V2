@@ -65,7 +65,7 @@ const CREATE_STATUSES = [
 ];
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-const MAX_PHOTOS = 10;
+const MAX_PHOTOS = 5;
 const MAX_TAGS = 50;
 const NOTIFY_CHUNK = 1000;
 
@@ -718,7 +718,9 @@ const updatePost = async ({
       residentIds: tags,
     });
   }
-  await assertMediaUsable({ userId: actor._id, mediaIds: photos, postId });
+  if (mediaIds !== undefined) {
+    await assertMediaUsable({ userId: actor._id, mediaIds: photos, postId });
+  }
 
   await inTransaction(async (session) => {
     const updated = await FamilyPost.updateOne(

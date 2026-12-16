@@ -157,9 +157,55 @@ const questionsForOrg = async (actor, organizationId) => {
   return listPeepQuestions({ actor, organizationId });
 };
 
+const peepReviewStatus = (reviewDueAt, now = new Date()) => {
+  if (!reviewDueAt) return "notSet";
+  return new Date(reviewDueAt) > now ? "inDate" : "outOfDate";
+};
+
+const parsePeepReview = (value) => {
+  if (value == null || String(value).trim() === "" || String(value).trim() === "all") {
+    return null;
+  }
+  const key = String(value).trim();
+  if (key !== "inDate" && key !== "due") {
+    throw new AppError("invalid_peep_review_filter", 400);
+  }
+  return key;
+};
+
+const peepReviewMatch = (peepReview, now) => {
+  if (peepReview === "inDate") return { _reviewDueAt: { $gt: now } };
+  if (peepReview === "due") {
+    return { _reviewDueAt: { $ne: null, $lte: now } };
+  }
+  return {};
+};
+
+const peepDueLookupStages = [
+  {
+    $lookup: {
+      from: PeepRecord.collection.name,
+      localField: "_id",
+      foreignField: "residentId",
+      pipeline: [{ $project: { reviewDueAt: 1 } }],
+      as: "_peepDue",
+    },
+  },
+  {
+    $addFields: {
+      _reviewDueAt: { $arrayElemAt: ["$_peepDue.reviewDueAt", 0] },
+    },
+  },
+];
+
 const toDetailPeep = (record, questions = []) => {
   if (!record) {
-    return { recorded: false, answersAdded: false, questions };
+    return {
+      recorded: false,
+      answersAdded: false,
+      reviewStatus: "notSet",
+      questions,
+    };
   }
   const { __v, ...rest } = record;
   return {
@@ -167,6 +213,7 @@ const toDetailPeep = (record, questions = []) => {
     recorded: true,
     answersAdded: answersAddedOf(record),
     level: record.peepLevel ?? null,
+    reviewStatus: peepReviewStatus(record.reviewDueAt),
     questions,
   };
 };
@@ -287,6 +334,7 @@ const listResidents = async ({
   branchId,
   admissionStatus,
   keyword,
+  peepReview: requestedPeepReview,
   sort,
   order,
 }) => {
@@ -309,8 +357,11 @@ const listResidents = async ({
   }
 
   const status = parseAdmissionStatus(admissionStatus);
+  const peepReview = parsePeepReview(requestedPeepReview);
+  const now = new Date();
   const countMatch = { ...match };
   if (status) match.admissionStatus = status;
+  Object.assign(match, peepReviewMatch(peepReview, now));
 
   const or = keywordOr(keyword, ["name", "email", "roomNumber", "phone"], {
     trim: true,
@@ -356,6 +407,7 @@ const listResidents = async ({
             $project: {
               _id: 1,
               reviewDueAt: 1,
+              lastReviewedAt: 1,
               consentStatus: 1,
               peepLevel: 1,
               status: 1,
@@ -386,9 +438,28 @@ const listResidents = async ({
                   level: "$$p.peepLevel",
                   score: "$$p.score",
                   reviewDueAt: "$$p.reviewDueAt",
+                  lastReviewedAt: "$$p.lastReviewedAt",
+                  reviewStatus: {
+                    $cond: [
+                      { $not: ["$$p.reviewDueAt"] },
+                      "notSet",
+                      {
+                        $cond: [
+                          { $gt: ["$$p.reviewDueAt", now] },
+                          "inDate",
+                          "outOfDate",
+                        ],
+                      },
+                    ],
+                  },
                   consentStatus: "$$p.consentStatus",
                 },
-                { recorded: false, answersAdded: false },
+                {
+                  recorded: false,
+                  answersAdded: false,
+                  reviewStatus: "notSet",
+                  lastReviewedAt: null,
+                },
               ],
             },
           },
@@ -401,6 +472,8 @@ const listResidents = async ({
         ...(showPasscode ? {} : { visitorPasscodeEncrypted: 0 }),
         _branch: 0,
         _peep: 0,
+        _peepDue: 0,
+        _reviewDueAt: 0,
         _roomFloor: 0,
         _roomSuffix: 0,
       },
@@ -415,6 +488,7 @@ const listResidents = async ({
     limit,
     skip,
     sort: listingSort.sort,
+    preStages: peepReview ? peepDueLookupStages : [],
     afterMatchStages: listingSort.afterMatchStages,
     extraDataStages: branchLookup,
     extraFacets: {
@@ -433,15 +507,59 @@ const listResidents = async ({
         },
         { $count: "count" },
       ],
+      peepCounts: [
+        { $match: countMatch },
+        {
+          $lookup: {
+            from: PeepRecord.collection.name,
+            localField: "_id",
+            foreignField: "residentId",
+            pipeline: [{ $project: { reviewDueAt: 1 } }],
+            as: "_p",
+          },
+        },
+        { $unwind: { path: "$_p", preserveNullAndEmptyArrays: true } },
+        {
+          $group: {
+            _id: null,
+            withPeep: {
+              $sum: { $cond: [{ $ne: ["$_p.reviewDueAt", null] }, 1, 0] },
+            },
+            inDate: {
+              $sum: { $cond: [{ $gt: ["$_p.reviewDueAt", now] }, 1, 0] },
+            },
+            due: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $ne: ["$_p.reviewDueAt", null] },
+                      { $lte: ["$_p.reviewDueAt", now] },
+                    ],
+                  },
+                  1,
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      ],
     },
   });
 
+  const peepRow = result.peepCounts?.[0] || {};
   return {
     data: showPasscode ? data.map(withPasscode) : data,
     meta: {
       ...meta,
       admitted: facetCount(result.admittedCount),
       discharged: facetCount(result.dischargedCount),
+      peepCounts: {
+        withPeep: peepRow.withPeep || 0,
+        inDate: peepRow.inDate || 0,
+        due: peepRow.due || 0,
+      },
     },
   };
 };
@@ -950,6 +1068,9 @@ const toPeep = (record) => ({
   status: record?.status || null,
   level: record?.peepLevel || null,
   score: record?.score ?? null,
+  reviewDueAt: record?.reviewDueAt || null,
+  lastReviewedAt: record?.lastReviewedAt || null,
+  reviewStatus: peepReviewStatus(record?.reviewDueAt),
   mobility: record?.mobilityNotes || "",
   equipment: record?.equipmentRequired || "",
   assistance: record?.assistanceRequired || "",
@@ -960,7 +1081,7 @@ const loadPeepByResident = async (residents) => {
     residentId: { $in: residents.map((resident) => resident._id) },
   })
     .select(
-      "residentId peepLevel mobilityNotes equipmentRequired assistanceRequired status score answeredAt answers",
+      "residentId peepLevel mobilityNotes equipmentRequired assistanceRequired status score reviewDueAt lastReviewedAt answeredAt answers",
     )
     .lean();
   return new Map(records.map((record) => [String(record.residentId), record]));

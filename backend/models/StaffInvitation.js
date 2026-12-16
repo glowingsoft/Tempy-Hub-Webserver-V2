@@ -102,12 +102,26 @@ const staffInvitationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+staffInvitationSchema.index({ organizationId: 1, branchId: 1, createdAt: -1 });
+
 /** At most one outstanding invitation per person per organization. */
 staffInvitationSchema.index(
   { organizationId: 1, email: 1 },
   {
     unique: true,
     partialFilterExpression: { status: StaffInvitationStatus.PENDING },
+  }
+);
+
+/** One outstanding Site Manager invitation per site. */
+staffInvitationSchema.index(
+  { organizationId: 1, branchId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      role: MembershipRole.SITE_MANAGER,
+      status: StaffInvitationStatus.PENDING,
+    },
   }
 );
 

@@ -96,10 +96,33 @@ const assertSurfaceAccess = ({ surface, audience, access }) => {
   }
 };
 
+const isMobileDeviceType = (deviceType) => {
+  const type = String(deviceType || "")
+    .trim()
+    .toLowerCase();
+  return type === "ios" || type === "android";
+};
+
+/** Owner, org Super Admin, and platform admin sign in on web only. */
+const assertWebPortalRoleNotOnMobile = ({ deviceType, access }) => {
+  if (!isMobileDeviceType(deviceType)) return;
+
+  const role = access?.highestRole;
+  if (
+    access?.isPlatformAdmin ||
+    role === MembershipRole.OWNER ||
+    role === MembershipRole.SUPER_ADMIN
+  ) {
+    throw new AppError("web_only_role_mobile_login", 403);
+  }
+};
+
 module.exports = {
   SURFACE_RULES,
   ALL_SURFACES,
   normalizeSurface,
   surfaceFromAccess,
   assertSurfaceAccess,
+  isMobileDeviceType,
+  assertWebPortalRoleNotOnMobile,
 };

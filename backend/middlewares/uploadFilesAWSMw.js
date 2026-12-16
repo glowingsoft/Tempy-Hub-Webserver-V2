@@ -6,11 +6,11 @@ const storage = multer.memoryStorage(); // Store files in memory as a buffer
 // Multer middleware for file upload
 const uploads3Mw = multer({
   storage: storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MiB maximum per file
+  limits: { fileSize: 5 * 1024 * 1024, files: 5 }, // 5 MiB per file, max 5 files
   fileFilter: (req, file, cb) => {
     checkFileType(file, cb);
   },
-}).array("files", 20);
+}).array("files", 5);
 
 // Function to check file type
 function checkFileType(file, cb) {

@@ -794,6 +794,16 @@ const redeemInvitation = async ({
       await invitation.save({ session });
     });
 
+    const { notifyInviteAccepted } = require("@adminServices/staff/staffNotify");
+    await notifyInviteAccepted({
+      invitedByUserId: invitation.invitedByUserId,
+      acceptedUserId: user._id,
+      name: user.name || invitation.name || invitation.email,
+      roleLabel: "family",
+      objectId: invitation._id,
+      objectType: "familyInvitation",
+    });
+
     return {
       familyMember: familyMember.toObject(),
       userId: user._id,

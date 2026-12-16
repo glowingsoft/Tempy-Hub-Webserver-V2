@@ -28,6 +28,14 @@ const shiftLabelOf = (shift, tz) => {
 
 const idOf = (value) => (value?._id ?? value) && String(value?._id ?? value);
 
+/** Pending and the shift has not started. Uses already-joined `shift.startsAt`. */
+const canDecideClaim = (claim, now = new Date()) => {
+  if (claim?.status !== ShiftClaimStatus.PENDING) return false;
+  const startsAt = claim.shift?.startsAt;
+  if (!startsAt) return false;
+  return new Date(startsAt) > now;
+};
+
 /**
  * Adds the fields the manager approval card needs (weekly hours, contract, label)
  * to claim rows from `claimDetailStages`. Existing fields are never changed.
@@ -94,6 +102,7 @@ const withClaimHours = async (claims) => {
         .lean()
     : [];
 
+  const now = new Date();
   return rows.map((row, index) => {
     const plan = plans[index];
     const contracted = contractOf.has(idOf(row.staffId))
@@ -107,7 +116,7 @@ const withClaimHours = async (claims) => {
       timeZone: plan.tz,
       shiftLabel: shiftLabelOf(plan.shift, plan.tz),
       contractedHours,
-      canDecide: row.status === ShiftClaimStatus.PENDING,
+      canDecide: canDecideClaim(row, now),
     };
 
     if (!plan.shift) {
@@ -143,4 +152,4 @@ const withClaimHours = async (claims) => {
   });
 };
 
-module.exports = { withClaimHours };
+module.exports = { withClaimHours, canDecideClaim };

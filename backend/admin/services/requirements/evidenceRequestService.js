@@ -21,6 +21,8 @@ const {
   duplicateKey,
 } = require("@adminServices/staff/staffAccess");
 const { createRecord } = require("./requirementService");
+const { notifyStaff, notifyOrgManagers } = require("@adminServices/staff/staffNotify");
+const { NotificationTypes } = require("@models/Notifications");
 
 const STATUSES = new Set(Object.values(EvidenceRequestStatus));
 
@@ -70,8 +72,13 @@ const actorStaffProfile = async (actor, organizationId) => {
   return profile;
 };
 
+const MAX_EVIDENCE_FILES = 5;
+
 const filesFrom = (documents) => {
   const list = Array.isArray(documents) ? documents : documents ? [documents] : [];
+  if (list.length > MAX_EVIDENCE_FILES) {
+    throw new AppError("too_many_files", 400, { max: MAX_EVIDENCE_FILES });
+  }
   return list.map(parseStoredFile);
 };
 
@@ -220,9 +227,23 @@ const submitEvidence = async ({
     return row ? shapeRequest(row) : null;
   };
 
+  const notifyPending = (requestId) =>
+    notifyOrgManagers({
+      organizationId: orgOid,
+      branchId: assignment.branchId,
+      includeOwner: false,
+      subjectId: actor._id,
+      type: NotificationTypes.EVIDENCE_PENDING,
+      objectId: requestId,
+      objectType: "requirementEvidenceRequest",
+      title: "Evidence waiting for review",
+      body: `${requirement.name} evidence was submitted and is waiting for approval.`,
+    });
+
   if (open) {
     Object.assign(open, payload);
     await open.save();
+    await notifyPending(open._id);
     return shaped(open._id);
   }
 
@@ -235,6 +256,7 @@ const submitEvidence = async ({
       requirementId: assignment.requirementId,
       ...payload,
     });
+    await notifyPending(created._id);
     return shaped(created._id);
   } catch (error) {
     if (duplicateKey(error)) throw new AppError("evidence_already_pending", 409);
@@ -346,6 +368,15 @@ const acceptEvidence = async ({ actor, organizationId, evidenceRequestId }) => {
       },
     }
   );
+  await notifyStaff({
+    staffId: row.staffId,
+    subjectId: actor._id,
+    type: NotificationTypes.EVIDENCE_UPDATE,
+    objectId: row._id,
+    objectType: "requirementEvidenceRequest",
+    title: "Evidence accepted",
+    body: `${row.requirement?.name || "Your evidence"} was accepted.`,
+  });
   return { ...shapeRequest({ ...row, status: EvidenceRequestStatus.ACCEPTED, recordId: record._id }), record };
 };
 
@@ -371,6 +402,15 @@ const sendBackEvidence = async ({
       },
     }
   );
+  await notifyStaff({
+    staffId: row.staffId,
+    subjectId: actor._id,
+    type: NotificationTypes.EVIDENCE_UPDATE,
+    objectId: row._id,
+    objectType: "requirementEvidenceRequest",
+    title: "Evidence sent back",
+    body: `${row.requirement?.name || "Your evidence"} was not approved.${reviewNotes ? ` ${reviewNotes}` : ""}`,
+  });
   return shapeRequest({
     ...row,
     status: EvidenceRequestStatus.REJECTED,

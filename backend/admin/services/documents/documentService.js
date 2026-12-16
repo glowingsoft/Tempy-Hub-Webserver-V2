@@ -693,7 +693,7 @@ const listDocumentAcknowledgements = async ({
   };
 };
 
-const MAX_BULK_FILES = 20;
+const MAX_BULK_FILES = 5;
 
 const fileTitle = (name) =>
   String(name || "")

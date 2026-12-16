@@ -2,7 +2,7 @@ const multer = require("multer");
 const { sendResponse } = require("@utils/responseUtil");
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const MAX_FILES = 20;
+const MAX_FILES = 5;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const ALLOWED_NAME = /\.(pdf|docx?|jpe?g|png|webp)$/i;
 const ALLOWED_TYPE =

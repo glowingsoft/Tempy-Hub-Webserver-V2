@@ -33,6 +33,7 @@ const {
 } = require("@adminServices/organizations/branchService");
 const attendanceService = require("@adminServices/attendance/attendanceService");
 const visitorInvitationService = require("@adminServices/visitors/visitorInvitationService");
+const visitSessionService = require("@adminServices/visitors/visitSessionService");
 const { getActiveShiftForStaff } = require("@adminServices/rota/shiftService");
 const communicationService = require("@commonServices/communication/communicationService");
 const { kioskCheckInOtpEmailTemplate } = require("@utils/emailTemplates");
@@ -681,15 +682,11 @@ const scanContractorFromPhone = async ({ scanToken, userId }) => {
     : null;
   if (!invitation) throw new AppError("contractor_invitation_required", 403);
 
-  const openVisit = await VisitSession.exists({
+  await visitSessionService.assertNoOpenVisit({
     branchId: kiosk.branchId,
     externalPersonId: person._id,
-    status: {
-      $in: [VisitSessionStatus.ON_SITE, VisitSessionStatus.AWAITING_APPROVAL],
-    },
-    checkOutAt: null,
+    person,
   });
-  if (openVisit) throw new AppError("visit_already_on_site", 409);
 
   await expireStalePairingSessions(kiosk._id);
   await KioskPairingSession.updateMany(
@@ -1027,12 +1024,12 @@ const resolveStaffForKiosk = async ({
       employeeCode: String(employeeCode).trim(),
     }).lean();
 
-    if (!profile) throw new AppError("staff_identification_failed", 401);
+    if (!profile) throw new AppError("staff_identification_failed", 400);
     if (
       !profile.pinHash ||
       !(await bcrypt.compare(String(pin), profile.pinHash))
     ) {
-      throw new AppError("staff_pin_incorrect", 401);
+      throw new AppError("staff_pin_incorrect", 400);
     }
   } else if (
     staffId &&
@@ -1045,12 +1042,12 @@ const resolveStaffForKiosk = async ({
       _id: staffId,
     }).lean();
 
-    if (!profile) throw new AppError("staff_identification_failed", 401);
+    if (!profile) throw new AppError("staff_identification_failed", 400);
     if (
       !profile.pinHash ||
       !(await bcrypt.compare(String(pin), profile.pinHash))
     ) {
-      throw new AppError("staff_pin_incorrect", 401);
+      throw new AppError("staff_pin_incorrect", 400);
     }
     checkInMethod = CheckInMethod.KIOSK;
   } else if (staffId) {
@@ -1058,7 +1055,7 @@ const resolveStaffForKiosk = async ({
       ...baseQuery,
       _id: staffId,
     }).lean();
-    if (!profile) throw new AppError("staff_identification_failed", 401);
+    if (!profile) throw new AppError("staff_identification_failed", 400);
 
     const owner = await User.findById(profile.userId)
       .select("otpInfo.emailOtp.kioskVerifiedUntil")
@@ -1077,7 +1074,7 @@ const resolveStaffForKiosk = async ({
     throw new AppError("staff_identification_required", 400);
   }
 
-  if (!profile) throw new AppError("staff_identification_failed", 401);
+  if (!profile) throw new AppError("staff_identification_failed", 400);
   if (String(profile.branchId) !== String(branchId)) {
     throw new AppError("staff_not_at_kiosk_branch", 403);
   }
@@ -1215,10 +1212,27 @@ const verifyKioskAdminPin = async ({ branchId, deviceId, adminPin }) => {
     !kiosk.adminPinHash ||
     !(await bcrypt.compare(String(adminPin), kiosk.adminPinHash))
   ) {
-    throw new AppError("kiosk_admin_pin_incorrect", 401);
+    throw new AppError("kiosk_admin_pin_incorrect", 400);
   }
 
   return kioskAuthPayload(kiosk);
+};
+
+const confirmKioskAdminPin = async ({ kiosk, adminPin }) => {
+  if (!/^\d{4,8}$/.test(String(adminPin))) {
+    throw new AppError("invalid_kiosk_admin_pin", 400);
+  }
+
+  let hash = kiosk?.adminPinHash;
+  if (!hash && kiosk?._id) {
+    const row = await Kiosk.findById(kiosk._id).select("adminPinHash").lean();
+    hash = row?.adminPinHash;
+  }
+  if (!hash || !(await bcrypt.compare(String(adminPin), hash))) {
+    throw new AppError("kiosk_admin_pin_incorrect", 400);
+  }
+
+  return { verified: true };
 };
 
 const assertKioskUnlocked = async (kioskOrId) => {
@@ -1287,7 +1301,7 @@ const verifyKioskEmergencyPin = async ({ kiosk, branchId, emergencyPin }) => {
   if (!branch.emergencyPinHash) throw new AppError("emergency_pin_not_set", 400);
 
   const ok = await bcrypt.compare(pin, branch.emergencyPinHash);
-  if (!ok) throw new AppError("emergency_pin_incorrect", 401);
+  if (!ok) throw new AppError("emergency_pin_incorrect", 400);
 
   return { verified: true };
 };
@@ -1323,7 +1337,7 @@ const verifyStaffPinAtKiosk = async ({
     !profile.pinHash ||
     !(await bcrypt.compare(String(pin), profile.pinHash))
   ) {
-    throw new AppError("staff_pin_incorrect", 401);
+    throw new AppError("staff_pin_incorrect", 400);
   }
 
   const [session, user] = await Promise.all([
@@ -1928,6 +1942,7 @@ module.exports = {
   previewActivationCodeForKiosk,
   registerKiosk,
   verifyKioskAdminPin,
+  confirmKioskAdminPin,
   getKioskSession,
   updateKioskSettings,
   assertKioskFireEvacuationEnabled,

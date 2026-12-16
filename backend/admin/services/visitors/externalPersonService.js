@@ -137,6 +137,23 @@ const shapeUserAccount = {
 
 const normalizeVisitorEmail = (email) => String(email || "").trim().toLowerCase();
 
+const escapeRegex = (value) =>
+  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const findBlankPersonByName = async ({ branchId, type, name, session }) => {
+  const trimmed = String(name || "").trim();
+  if (!branchId || !trimmed) return null;
+  const query = ExternalPerson.find({
+    branchId,
+    type,
+    name: { $regex: `^${escapeRegex(trimmed)}$`, $options: "i" },
+    $or: [{ email: "" }, { email: { $exists: false } }],
+  }).limit(2);
+  if (session) query.session(session);
+  const rows = await query;
+  return rows.length === 1 ? rows[0] : null;
+};
+
 const toPersonObject = (person) =>
   person && typeof person.toObject === "function" ? person.toObject() : person;
 
@@ -179,21 +196,55 @@ const resolveExternalPersonAtBranch = async ({
   if (!branchId) throw new AppError("branch_required", 400);
   const trimmedName = name ? String(name).trim() : "";
   const normalisedEmail = normalizeVisitorEmail(email);
+  const personType = parsePersonType(type || ExternalPersonType.VISITOR);
 
-  if (normalisedEmail) {
-    const existing = await findPersonByBranchEmail({
-      branchId,
-      email: normalisedEmail,
-      session,
-    });
-    if (existing) return { person: existing, created: false };
-  }
-
+  if (!normalisedEmail) throw new AppError("email_required", 400);
   if (!trimmedName) throw new AppError("name_required", 400);
+
+  const existing = await findPersonByBranchEmail({
+    branchId,
+    email: normalisedEmail,
+    session,
+  });
+  if (existing) return { person: existing, created: false };
+
+  const nameless = await findBlankPersonByName({
+    branchId,
+    type: personType,
+    name: trimmedName,
+    session,
+  });
+  if (nameless) {
+    nameless.email = normalisedEmail;
+    if (phone) nameless.phone = String(phone).trim();
+    if (photoUrl) nameless.photoUrl = photoUrl;
+    if (carRegistration) nameless.carRegistration = carRegistration;
+    if (categoryId) nameless.categoryId = categoryId;
+    if (typeof nameless.save === "function") {
+      await nameless.save();
+      return { person: nameless, created: false };
+    }
+    await ExternalPerson.updateOne(
+      { _id: nameless._id },
+      {
+        $set: {
+          email: normalisedEmail,
+          ...(phone ? { phone: String(phone).trim() } : {}),
+          ...(photoUrl ? { photoUrl } : {}),
+          ...(carRegistration ? { carRegistration } : {}),
+          ...(categoryId ? { categoryId } : {}),
+        },
+      }
+    );
+    return {
+      person: { ...toPersonObject(nameless), email: normalisedEmail },
+      created: false,
+    };
+  }
 
   const fields = {
     branchId,
-    type: parsePersonType(type),
+    type: personType,
     name: trimmedName,
     email: normalisedEmail,
     phone: phone ? String(phone).trim() : "",

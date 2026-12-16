@@ -144,6 +144,10 @@ const setupRequests = [
 
 const sessionRequests = [
   req("kiosk me", "GET", ["app", "kiosk", "me"], { header: kioskHeader }),
+  req("verify kiosk admin pin", "POST", ["app", "kiosk", "admin-pin", "verify"], {
+    header: kioskHeader,
+    body: { adminPin: "1234" },
+  }),
   req("kiosk home widgets", "GET", ["app", "kiosk", "widgets"], {
     header: kioskHeader,
   }),

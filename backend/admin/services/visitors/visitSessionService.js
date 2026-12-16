@@ -243,10 +243,49 @@ const parseMethod = (method) => {
   return value;
 };
 
-const assertNoOpenVisit = async ({ branchId, externalPersonId }) => {
+const escapeRegex = (value) =>
+  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const linkedPersonIdsAtBranch = async ({ branchId, person }) => {
+  const ids = [person._id];
+  const email = String(person.email || "").trim().toLowerCase();
+  const name = String(person.name || "").trim();
+  const or = [];
+  if (email) or.push({ email });
+  if (person.userId) or.push({ userId: person.userId });
+  if (name) {
+    or.push({
+      name: { $regex: `^${escapeRegex(name)}$`, $options: "i" },
+      $or: [{ email: "" }, { email: { $exists: false } }],
+    });
+  }
+  if (!or.length) return ids;
+
+  const others = await ExternalPerson.find({
+    branchId,
+    _id: { $ne: person._id },
+    $or: or,
+  }).select("_id");
+  return ids.concat(others.map((row) => row._id));
+};
+
+const assertNoOpenVisit = async ({ branchId, externalPersonId, person }) => {
+  let profile = person;
+  if (!profile) {
+    profile = await ExternalPerson.findOne({
+      _id: externalPersonId,
+      branchId,
+    })
+      .select("email name userId")
+      .lean();
+  }
+  const personIds = profile
+    ? await linkedPersonIdsAtBranch({ branchId, person: profile })
+    : [externalPersonId];
+
   const open = await VisitSession.exists({
     branchId,
-    externalPersonId,
+    externalPersonId: { $in: personIds },
     status: {
       $in: [VisitSessionStatus.ON_SITE, VisitSessionStatus.AWAITING_APPROVAL],
     },
@@ -292,7 +331,7 @@ const createVisitSession = async ({
   }).lean();
   if (!person) throw new AppError("external_person_not_found", 404);
 
-  await assertNoOpenVisit({ branchId, externalPersonId });
+  await assertNoOpenVisit({ branchId, externalPersonId, person });
 
   if (hostStaffId) {
     const host = await StaffProfile.exists({
@@ -908,6 +947,7 @@ const visitorCheckInsReport = async ({
 module.exports = {
   parseMethod,
   createVisitSession,
+  assertNoOpenVisit,
   assertVisitedResident,
   checkIn,
   registerAndCheckIn,

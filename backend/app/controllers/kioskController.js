@@ -509,6 +509,24 @@ const verifyAdminPin = async (req, res) => {
   }
 };
 
+const confirmAdminPin = async (req, res) => {
+  try {
+    const data = await kioskService.confirmKioskAdminPin({
+      kiosk: req.kiosk,
+      adminPin: req.body.adminPin,
+    });
+
+    return sendResponse({
+      res,
+      statusCode: 200,
+      translationKey: "kiosk_admin_pin_verified",
+      data,
+    });
+  } catch (error) {
+    return handleServiceError(res, error, "something_went_wrong");
+  }
+};
+
 const getMe = async (req, res) => {
 
   try {
@@ -795,6 +813,8 @@ module.exports = {
   register,
 
   verifyAdminPin,
+
+  confirmAdminPin,
 
   getMe,
 

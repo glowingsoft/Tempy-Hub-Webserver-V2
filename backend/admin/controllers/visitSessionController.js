@@ -44,7 +44,7 @@ const checkIn = async (req, res) => {
 const registerAndCheckIn = async (req, res) => {
   if (
     !validateParams(req, res, {
-      formFields: ["branchId", "type", "name"],
+      formFields: ["branchId", "type", "name", "email"],
       enumFields: {
         type: Object.values(ExternalPersonType),
         ...(req.body.method ? { method: Object.values(VisitMethod) } : {}),

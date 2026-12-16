@@ -22,6 +22,7 @@ const activationCodeLimiter = createRateLimiter(
 const staffSearchLimiter = createRateLimiter("kiosk-staff-search", 15, 60);
 const otpLimiter = createRateLimiter("kiosk-check-in-otp", 15, 20);
 const emergencyPinLimiter = createRateLimiter("kiosk-emergency-pin", 15, 20);
+const adminPinLimiter = createRateLimiter("kiosk-admin-pin", 15, 20);
 
 router.get(
   "/branches/search",
@@ -80,6 +81,11 @@ router.post(
 router.use(requireKioskSession, requireKioskModule(ModuleSlug.SIGN_IN_ATTENDANCE));
 
 router.get("/me", kioskController.getMe);
+router.post(
+  "/admin-pin/verify",
+  adminPinLimiter,
+  kioskController.confirmAdminPin
+);
 router.get("/widgets", kioskController.listWidgets);
 router.patch("/me", kioskController.updateMe);
 router.get("/qr", kioskController.getQr);

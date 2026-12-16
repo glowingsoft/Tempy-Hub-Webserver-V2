@@ -17,6 +17,7 @@ const {
   joinOne,
 } = require("@appServices/family/familyPipeline");
 const { searchText } = require("@utils/familyQuery");
+const { roomSortStages } = require("@utils/residentRoomSort");
 
 const FamilyGroupStatus = {
   ACTIVE: "active",
@@ -180,7 +181,7 @@ const listFamilyGroups = async ({
       $facet: {
         data: [
           ...wanted,
-          { $sort: { name: 1, _id: 1 } },
+          ...roomSortStages(),
           { $skip: skip },
           { $limit: limit },
           {

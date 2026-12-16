@@ -9,6 +9,7 @@ const {
   ModuleSlug,
 } = require("@models/domainEnums");
 const { toObjectId, joinOne } = require("./familyPipeline");
+const { roomSortStages } = require("@utils/residentRoomSort");
 
 const RELATIONSHIP_LABELS = {
   [FamilyRelationship.SPOUSE]: "Spouse",
@@ -136,6 +137,11 @@ const resolveFamilyResidents = async (userId, { activeResidentId } = {}) => {
       localField: "branchId",
       as: "branch",
       optional: true,
+    }),
+    ...roomSortStages({
+      roomField: "resident.roomNumber",
+      nameField: "resident.name",
+      idField: "residentId",
     }),
     {
       $project: {

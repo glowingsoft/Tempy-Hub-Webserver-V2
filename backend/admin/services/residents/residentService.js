@@ -10,6 +10,10 @@ const { FloorPlanPin } = require("@models/FloorPlanPin");
 const { FamilyMember } = require("@models/FamilyMember");
 const { User } = require("@models/UserModel");
 const { paginateWithFacet, keywordOr, facetCount } = require("@utils/paginate");
+const {
+  roomSortFieldsStage,
+  roomSortSpec,
+} = require("@utils/residentRoomSort");
 const { AppError } = require("@services/_errors/AppError");
 const { FamilyVisit } = require("@models/FamilyVisit");
 const { Invitation } = require("@models/Invitation");
@@ -245,62 +249,10 @@ const withPasscode = ({ visitorPasscodeEncrypted, ...resident }) => ({
 
 const LIST_SORTS = new Set(["roomNumber", "name", "createdAt"]);
 
-const roomSortFieldsStage = {
-  $addFields: {
-    _roomFloor: {
-      $convert: {
-        input: {
-          $let: {
-            vars: {
-              found: {
-                $regexFind: {
-                  input: {
-                    $toUpper: {
-                      $trim: { input: { $ifNull: ["$roomNumber", ""] } },
-                    },
-                  },
-                  regex: /^\D*(\d+)/,
-                },
-              },
-            },
-            in: { $arrayElemAt: ["$$found.captures", 0] },
-          },
-        },
-        to: "int",
-        onError: 0,
-        onNull: 0,
-      },
-    },
-    _roomSuffix: {
-      $let: {
-        vars: {
-          raw: {
-            $toUpper: {
-              $trim: { input: { $ifNull: ["$roomNumber", ""] } },
-            },
-          },
-        },
-        in: {
-          $let: {
-            vars: {
-              found: {
-                $regexFind: { input: "$$raw", regex: /^\D*\d+(.*)$/ },
-              },
-            },
-            in: {
-              $ifNull: [{ $arrayElemAt: ["$$found.captures", 0] }, "$$raw"],
-            },
-          },
-        },
-      },
-    },
-  },
-};
-
 const parseListSort = (sort, order) => {
   const key =
     sort == null || String(sort).trim() === ""
-      ? "createdAt"
+      ? "roomNumber"
       : String(sort).trim();
   if (!LIST_SORTS.has(key)) throw new AppError("invalid_sort", 400);
   const dirRaw =
@@ -315,8 +267,8 @@ const parseListSort = (sort, order) => {
   const dir = dirRaw === "desc" ? -1 : 1;
   if (key === "roomNumber") {
     return {
-      sort: { _roomFloor: dir, _roomSuffix: dir, name: 1, _id: 1 },
-      afterMatchStages: [roomSortFieldsStage],
+      sort: roomSortSpec({ dir }),
+      afterMatchStages: [roomSortFieldsStage()],
     };
   }
   if (key === "name") {
@@ -476,6 +428,7 @@ const listResidents = async ({
         _reviewDueAt: 0,
         _roomFloor: 0,
         _roomSuffix: 0,
+        _roomEmpty: 0,
       },
     },
   ];
@@ -1215,7 +1168,9 @@ const listManagerResidents = async ({
     skip,
     sort: listingSort.sort,
     afterMatchStages: listingSort.afterMatchStages,
-    extraDataStages: [{ $project: { _roomFloor: 0, _roomSuffix: 0 } }],
+    extraDataStages: [
+      { $project: { _roomFloor: 0, _roomSuffix: 0, _roomEmpty: 0 } },
+    ],
     extraFacets: {
       allCount: [{ $match: countMatch }, { $count: "count" }],
       restrictedCount: [

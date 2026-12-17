@@ -17,6 +17,8 @@ const {
 } = require("@utils/paginate");
 const { generateMeta } = require("@utils/responseUtil");
 const { AppError } = require("@services/_errors/AppError");
+const { sendTransactionalEmail } = require("@utils/mailer");
+const { staffKioskPinEmailTemplate } = require("@utils/emailTemplates");
 const {
   JobTitleLevel,
   StaffProfileStatus,
@@ -40,6 +42,35 @@ const {
 } = require("./complianceSettings");
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+const notifyStaffKioskPin = ({ userId, organizationId, branchId, pin }) => {
+  const code = String(pin || "");
+  if (!userId || !/^\d{4,8}$/.test(code)) return;
+
+  Promise.all([
+    User.findById(userId).select("email name").lean(),
+    Organization.findById(organizationId).select("name").lean(),
+    Branch.findById(branchId).select("name").lean(),
+  ])
+    .then(([user, organization, branch]) => {
+      const to = String(user?.email || "").trim();
+      if (!to) return null;
+      const organizationName = organization?.name || "";
+      const branchName = branch?.name || "";
+      return sendTransactionalEmail({
+        to,
+        subject: `Your kiosk PIN for ${branchName || organizationName}`,
+        html: staffKioskPinEmailTemplate({
+          staffName: user?.name || "",
+          organizationName,
+          branchName,
+          pin: code,
+        }),
+        previewUrl: code,
+      });
+    })
+    .catch(() => {});
+};
 
 const trimmedOrEmpty = (value) =>
   value == null ? "" : String(value).trim();
@@ -995,6 +1026,14 @@ const createStaffProfile = async ({
     if (profile.isModified()) {
       await profile.save();
     }
+    if (pinHash) {
+      notifyStaffKioskPin({
+        userId,
+        organizationId,
+        branchId,
+        pin,
+      });
+    }
 
     return getStaffProfile({
       staffProfileId: profile._id,
@@ -1360,6 +1399,14 @@ const updateStaffProfile = async ({
 
   try {
     await profile.save();
+    if (pin) {
+      notifyStaffKioskPin({
+        userId: profile.userId,
+        organizationId,
+        branchId: profile.branchId,
+        pin,
+      });
+    }
     return getStaffProfile({ staffProfileId: profile._id, organizationId });
   } catch (error) {
     if (duplicateKey(error)) {

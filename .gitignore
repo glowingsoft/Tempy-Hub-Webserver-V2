@@ -142,7 +142,10 @@ backend/secretAssets/**
 docs/
 
 # Local helper scripts (not part of the app)
-/scripts/
+/scripts/*
+!/scripts/security/
+/scripts/security/*
+!/scripts/security/scanRepo.js
 
 # Local unit tests
 /tests/

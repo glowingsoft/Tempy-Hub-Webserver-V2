@@ -435,6 +435,35 @@ const confirmContractorQrCheckIn = async ({
   return shapeVisit({ session, person, kiosk, invitation });
 };
 
+const confirmFamilyQrCheckIn = async ({
+  organizationId,
+  branchId,
+  kioskId,
+  invitationId,
+  photoUrl,
+}) => {
+  const invitation = await Invitation.findOne({
+    _id: invitationId,
+    branchId,
+    status: { $in: visitorInvitationService.OPEN_INVITE_STATUSES },
+  });
+  if (!invitation) throw new AppError("invite_code_invalid", 400);
+  if (invitation.visitingUntil && invitation.visitingUntil.getTime() < Date.now()) {
+    invitation.status = InvitationStatus.EXPIRED;
+    await invitation.save();
+    throw new AppError("invitation_expired", 400);
+  }
+
+  const kiosk = await Kiosk.findById(kioskId).select("locationLabel").lean();
+  return checkInByInvitation({
+    organizationId,
+    branchId,
+    kiosk: { _id: kioskId, locationLabel: kiosk?.locationLabel },
+    inviteCode: invitation.inviteCode,
+    photoUrl,
+  });
+};
+
 const checkInWalkIn = async ({
   organizationId,
   branchId,
@@ -695,6 +724,7 @@ module.exports = {
   resendInvite,
   checkInAtKiosk,
   confirmContractorQrCheckIn,
+  confirmFamilyQrCheckIn,
   checkOutAtKiosk,
   listOnSiteVisits,
 };

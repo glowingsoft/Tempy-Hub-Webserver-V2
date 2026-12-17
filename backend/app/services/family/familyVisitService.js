@@ -30,6 +30,7 @@ const {
   notifyVisitReply,
   notifyVisitCancelledByFamily,
 } = require("./familyVisitNotifications");
+const kioskService = require("@adminServices/kiosk/kioskService");
 
 const VisitTab = { UPCOMING: "upcoming", PAST: "past" };
 const VisitAction = {
@@ -144,6 +145,16 @@ const itemStage = {
   },
 };
 
+const isVisitDay = ({ startAt, now, timezone }) =>
+  moment.tz(startAt, timezone).format(DATE) ===
+  moment.tz(now, timezone).format(DATE);
+
+/** Pass can show before the day; check-in only on the visit's local calendar day. */
+const withCheckIn = (item, { now, timezone }) =>
+  item
+    ? { ...item, canCheckIn: Boolean(item.hasPass && isVisitDay({ startAt: item.startAt, now, timezone })) }
+    : item;
+
 const findItem = async ({ link, userId, visitId, now }) => {
   const [item] = await FamilyVisit.aggregate([
     { $match: { ...baseMatch({ link, userId }), _id: toObjectId(visitId) } },
@@ -200,7 +211,9 @@ const listVisits = async ({
   ]);
 
   return {
-    data: result.data,
+    data: result.data.map((item) =>
+      withCheckIn(item, { now, timezone: rules.timezone }),
+    ),
     meta: {
       ...generateMeta(page, limit, facetCount(result.total)),
       counts: {
@@ -231,7 +244,10 @@ const getNextVisit = async ({ link, userId, now = new Date() }) => {
       itemStage,
     ]),
   ]);
-  return { visit: visit || null, visiting: visitingNotice(rules) };
+  return {
+    visit: withCheckIn(visit, { now, timezone: rules.timezone }) || null,
+    visiting: visitingNotice(rules),
+  };
 };
 
 /** Book A Visit: the days and start times the site offers. */
@@ -510,6 +526,49 @@ const updateVisit = async ({
   return requireItem({ link, userId: user._id, visitId, now });
 };
 
+const invitationIdOf = ({ visit, userId }) => {
+  if (visit.source === FamilyVisitSource.FAMILY) return visit.invitationId;
+  const reply = (visit.replies || []).find(
+    (entry) => String(entry.userId) === String(userId),
+  );
+  return reply?.invitationId || null;
+};
+
+/**
+ * Phone scanned the kiosk QR. Check-in waits until the kiosk confirms the pairing.
+ */
+const scanAtKiosk = async ({
+  links,
+  user,
+  visitId,
+  scanToken,
+  now = new Date(),
+}) => {
+  if (!scanToken || typeof scanToken !== "string" || !scanToken.trim()) {
+    throw new AppError("kiosk_scan_token_invalid", 400);
+  }
+
+  const link = await linkOfVisit({ links, visitId });
+  const [item, rules, visit] = await Promise.all([
+    requireItem({ link, userId: user._id, visitId, now }),
+    loadRules(link.branchId),
+    FamilyVisit.findById(visitId).lean(),
+  ]);
+  const row = withCheckIn(item, { now, timezone: rules.timezone });
+  if (!row.hasPass) throw new AppError("visit_pass_unavailable", 409);
+  if (!row.canCheckIn) throw new AppError("visit_check_in_not_today", 409);
+
+  const invitationId = invitationIdOf({ visit, userId: user._id });
+  if (!invitationId) throw new AppError("visit_pass_unavailable", 409);
+
+  return kioskService.scanFamilyFromPhone({
+    scanToken: scanToken.trim(),
+    visit,
+    invitationId,
+    visitorName: user.name,
+  });
+};
+
 module.exports = {
   VisitTab,
   VisitAction,
@@ -519,4 +578,5 @@ module.exports = {
   getOptions,
   requestVisit,
   updateVisit,
+  scanAtKiosk,
 };

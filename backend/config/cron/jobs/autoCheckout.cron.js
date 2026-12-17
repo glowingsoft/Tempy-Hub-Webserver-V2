@@ -17,15 +17,17 @@ const drain = async (run) => {
 };
 
 const runAutoCheckoutCron = async () => {
-  const [staff, visits] = await Promise.all([
+  const [staff, visits, awaiting] = await Promise.all([
     drain(() => attendanceService.closeExpiredOpenSessions()),
     drain(() => visitSessionService.closeExpiredVisitSessions()),
+    drain(() => visitSessionService.closeExpiredAwaitingVisitSessions()),
   ]);
 
   const payload = {
     job: "auto-checkout",
     staff,
     visits,
+    awaiting,
     at: new Date().toISOString(),
   };
   const log = global.logger;

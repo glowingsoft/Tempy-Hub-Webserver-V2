@@ -9,6 +9,7 @@ const familyMemberService = require("@appServices/family/familyMemberService");
 const familyHandoverService = require("@appServices/family/familyHandoverService");
 const familyInviteService = require("@appServices/family/familyInviteService");
 const familyUploadService = require("@appServices/family/familyUploadService");
+const familyUploadFeedService = require("@appServices/family/familyUploadFeedService");
 const familyTimelineService = require("@appServices/family/familyTimelineService");
 const familyGalleryService = require("@appServices/family/familyGalleryService");
 const familyVisitService = require("@appServices/family/familyVisitService");
@@ -394,6 +395,17 @@ const updateVisit = respondByAction({
   [familyVisitService.VisitAction.CANT_MAKE_IT]: answerVisit("visit_reply_saved"),
 });
 
+const scanVisitKiosk = respond(
+  (req) =>
+    familyVisitService.scanAtKiosk({
+      links: req.familyLinks,
+      user: req.user,
+      visitId: req.params.id,
+      scanToken: req.body.scanToken,
+    }),
+  { translationKey: "kiosk_scan_successful" },
+);
+
 const getVisitPass = respond((req) =>
   familyVisitPassService.getPass({
     link: req.familyLink,
@@ -595,6 +607,58 @@ const removeReaction = respond(
   { translationKey: "reaction_removed" },
 );
 
+const addUploadReaction = respond(
+  (req) =>
+    familyUploadFeedService.addReaction({
+      userId: req.user._id,
+      links: req.familyLinks,
+      uploadId: req.params.uploadId,
+    }),
+  { translationKey: "reaction_saved" },
+);
+
+const removeUploadReaction = respond(
+  (req) =>
+    familyUploadFeedService.removeReaction({
+      userId: req.user._id,
+      links: req.familyLinks,
+      uploadId: req.params.uploadId,
+    }),
+  { translationKey: "reaction_removed" },
+);
+
+const setUploadPinned = respond(
+  (req) =>
+    familyUploadFeedService.setPinned({
+      userId: req.user._id,
+      links: req.familyLinks,
+      uploadId: req.params.uploadId,
+      pinned: req.body.pinned,
+    }),
+  { translationKey: "post_pin_saved" },
+);
+
+const markUploadsSeen = respond(
+  (req) =>
+    familyUploadFeedService.markSeen({
+      userId: req.user._id,
+      links: req.familyLinks,
+      uploadIds: req.body.uploadIds,
+    }),
+  { translationKey: "posts_marked_seen" },
+);
+
+const reportUpload = respond(
+  (req) =>
+    familyUploadFeedService.reportUpload({
+      userId: req.user._id,
+      links: req.familyLinks,
+      uploadId: req.params.uploadId,
+      reason: req.body.reason,
+    }),
+  { statusCode: 201, translationKey: "post_reported" },
+);
+
 const inviteRelative = respond(
   (req) =>
     familyInviteService.inviteRelative({
@@ -736,6 +800,7 @@ module.exports = {
   getVisitOptions,
   requestVisit,
   updateVisit,
+  scanVisitKiosk,
   getVisitPass,
   updateVisitPass,
   listWall,
@@ -745,4 +810,9 @@ module.exports = {
   removeReaction,
   markPostsSeen,
   reportPost,
+  addUploadReaction,
+  removeUploadReaction,
+  setUploadPinned,
+  markUploadsSeen,
+  reportUpload,
 };

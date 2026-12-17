@@ -130,6 +130,7 @@ const inviteMember = async (req, res) => {
       reportsToStaffId: req.body.reportsToStaffId,
       startDate: req.body.startDate,
       employeeCode: req.body.employeeCode,
+      allowDeviceCheckIn: req.body.allowDeviceCheckIn,
     });
 
     return sendResponse({
@@ -204,6 +205,7 @@ const updateInvitation = async (req, res) => {
       startDate: req.body.startDate,
       employeeCode: req.body.employeeCode,
       isBranchManager: req.body.isBranchManager,
+      allowDeviceCheckIn: req.body.allowDeviceCheckIn,
     });
 
     return sendResponse({

@@ -372,6 +372,7 @@ const listPosts = async ({
         $match: {
           organizationId: toObjectId(organizationId),
           status: FamilyPostReportStatus.OPEN,
+          postId: { $type: "objectId" },
         },
       },
       { $group: { _id: "$postId" } },

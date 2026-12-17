@@ -154,6 +154,12 @@ router.put(
   requireFamilyAccess(),
   familyController.updateVisit,
 );
+router.post(
+  "/visits/:id/kiosk-scan",
+  writeLimiter,
+  requireFamilyAccess(),
+  familyController.scanVisitKiosk,
+);
 router.get("/visit-pass", residentInQuery, familyController.getVisitPass);
 router.put(
   "/visit-pass",
@@ -244,6 +250,29 @@ router.post(
   familyController.createUpload,
 );
 router.get("/uploads", requireFamilyAccess(), familyController.listMyUploads);
+router.put("/uploads/seen", requireFamilyAccess(), familyController.markUploadsSeen);
+router.put(
+  "/uploads/:uploadId/reaction",
+  requireFamilyAccess(),
+  familyController.addUploadReaction,
+);
+router.delete(
+  "/uploads/:uploadId/reaction",
+  requireFamilyAccess(),
+  familyController.removeUploadReaction,
+);
+router.put(
+  "/uploads/:uploadId/pin",
+  writeLimiter,
+  requireFamilyAccess(),
+  familyController.setUploadPinned,
+);
+router.post(
+  "/uploads/:uploadId/report",
+  writeLimiter,
+  requireFamilyAccess(),
+  familyController.reportUpload,
+);
 router.put(
   "/uploads/:id",
   requireFamilyAccess(),

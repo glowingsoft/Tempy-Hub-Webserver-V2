@@ -1,17 +1,18 @@
 const { User } = require("@models/UserModel");
 const { Branch } = require("@models/Branch");
 const { FamilyUpload } = require("@models/FamilyUpload");
-const { FamilyPost } = require("@models/FamilyPost");
 const { FamilyMedia } = require("@models/FamilyMedia");
 const { FamilyMember } = require("@models/FamilyMember");
 const { Resident } = require("@models/Resident");
-const { FamilyUploadStatus, FamilyPostStatus } = require("@models/domainEnums");
+const { FamilyUploadStatus } = require("@models/domainEnums");
 const { facetCount } = require("@utils/paginate");
 const { generateMeta } = require("@utils/responseUtil");
 const { toObjectId, joinOne } = require("./familyPipeline");
+const { toPublicImageUrl } = require("@utils/imageHelper");
 const {
   reactionStats,
-  postIdsReportedBy,
+  pinnedByMe,
+  uploadIdsReportedBy,
   notReportedByMe,
 } = require("./familyWallPipeline");
 
@@ -79,6 +80,7 @@ const itemStages = ({ residentId, userId, linkedResidentIds }) => [
     },
   },
   ...reactionStats(userId),
+  ...pinnedByMe(userId),
   {
     $addFields: {
       photos: {
@@ -115,6 +117,7 @@ const itemStages = ({ residentId, userId, linkedResidentIds }) => [
       postId: { $cond: [isUpload, null, "$_id"] },
       residentId: { $literal: toObjectId(residentId) },
       homeName: { $ifNull: ["$branch.name", ""] },
+      authorId: 1,
       authorName: { $ifNull: ["$author.name", ""] },
       authorPhotoUrl: { $ifNull: ["$author.profileIcon", ""] },
       authorRelationship: 1,
@@ -122,15 +125,16 @@ const itemStages = ({ residentId, userId, linkedResidentIds }) => [
       message: 1,
       photos: 1,
       taggedResidents: 1,
-      reactionCount: { $cond: [isUpload, 0, "$reactionCount"] },
-      reactedByMe: { $cond: [isUpload, false, "$reactedByMe"] },
-      isPinned: { $eq: ["$isPinned", true] },
+      reactionCount: 1,
+      reactedByMe: 1,
+      isPinned: { $eq: ["$isPinnedByMe", true] },
+      isPinnedByMe: 1,
       publishedAt: "$sortAt",
     },
   },
 ];
 
-/** Approved uploads and tagged wall posts for the resident, newest first. `link` is the caller's active link, so a removed member sees nothing. */
+/** Approved family uploads for the resident. Tagged wall posts stay on the community wall. */
 const listTimeline = async ({
   link,
   links,
@@ -138,17 +142,21 @@ const listTimeline = async ({
   page,
   limit,
   skip,
-  familyPostsOnly = false,
 }) => {
   const residentId = toObjectId(link.residentId);
-  const hiddenIds = await postIdsReportedBy(userId);
+  const hiddenIds = await uploadIdsReportedBy(userId);
 
   const [result] = await FamilyUpload.aggregate([
-    { $match: { residentId, status: FamilyUploadStatus.APPROVED } },
+    {
+      $match: {
+        residentId,
+        status: FamilyUploadStatus.APPROVED,
+        ...notReportedByMe(hiddenIds),
+      },
+    },
     {
       $project: {
         kind: { $literal: TimelineItemType.UPLOAD },
-        isPinned: { $literal: false },
         sortAt: "$decidedAt",
         authorId: 1,
         branchId: 1,
@@ -156,43 +164,10 @@ const listTimeline = async ({
         mediaIds: 1,
       },
     },
-    // familyPostsOnly: just what this resident's family uploaded, no home wall posts.
-    ...(familyPostsOnly
-      ? []
-      : [
-          {
-            $unionWith: {
-              coll: FamilyPost.collection.name,
-              pipeline: [
-                {
-                  $match: {
-                    organizationId: toObjectId(link.organizationId),
-                    taggedResidentIds: residentId,
-                    status: FamilyPostStatus.PUBLISHED,
-                    ...notReportedByMe(hiddenIds),
-                  },
-                },
-                {
-                  $project: {
-                    kind: { $literal: TimelineItemType.WALL_POST },
-                    isPinned: 1,
-                    sortAt: "$createdAt",
-                    authorId: 1,
-                    branchId: 1,
-                    title: 1,
-                    message: 1,
-                    mediaIds: 1,
-                    taggedResidentIds: 1,
-                  },
-                },
-              ],
-            },
-          },
-        ]),
     {
       $facet: {
         data: [
-          { $sort: { isPinned: -1, sortAt: -1, _id: -1 } },
+          { $sort: { sortAt: -1, _id: -1 } },
           { $skip: skip },
           { $limit: limit },
           ...itemStages({
@@ -209,7 +184,10 @@ const listTimeline = async ({
   ]);
 
   return {
-    data: result.data,
+    data: (result.data || []).map((row) => ({
+      ...row,
+      authorPhotoUrl: toPublicImageUrl(row.authorPhotoUrl),
+    })),
     meta: generateMeta(page, limit, facetCount(result.totalCount)),
   };
 };

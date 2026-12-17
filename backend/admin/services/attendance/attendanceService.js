@@ -932,9 +932,12 @@ const attachAttendanceDetails = async (days) => {
   }));
 };
 
-const assertPhoneCheckInAllowed = async (branchId) => {
-  const settings = await getBranchSettings(branchId);
-  if (!settings.allowPhoneCheckIn) {
+const staffMayPhoneCheckIn = (profile, settings) =>
+  Boolean(settings?.allowPhoneCheckIn) && Boolean(profile?.allowDeviceCheckIn);
+
+const assertPhoneCheckInAllowed = async (profile) => {
+  const settings = await getBranchSettings(profile.branchId);
+  if (!staffMayPhoneCheckIn(profile, settings)) {
     throw new AppError("phone_check_in_not_allowed", 403);
   }
 };
@@ -1027,7 +1030,9 @@ const getAttendanceActions = async ({
         : latest?.presenceStatus || null,
     actions: {
       canCheckIn:
-        !session && !onLeave && Boolean(settings.allowPhoneCheckIn),
+        !session &&
+        !onLeave &&
+        staffMayPhoneCheckIn(profile, settings),
       canCheckOut: Boolean(session) && !onBreak,
       canStartBreak:
         Boolean(session) && !onBreak && Boolean(settings.enableBreaks),
@@ -1068,10 +1073,7 @@ const clockIn = async ({
     });
   }
   assertClientEventAvailable(existingByEvent, profile._id);
-
-  if (checkInMethod === CheckInMethod.PHONE) {
-    await assertPhoneCheckInAllowed(profile.branchId);
-  }
+  await assertPhoneCheckInAllowed(profile);
 
   const active = await getActiveShift({ userId, organizationId });
   // Previously required an assigned shift in the clock-in window.

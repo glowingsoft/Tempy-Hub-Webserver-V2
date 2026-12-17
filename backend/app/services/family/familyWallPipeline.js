@@ -6,20 +6,45 @@ const { toObjectId } = require("./familyPipeline");
 /** Wall posts this user reported — hidden on their family/wall feeds only. */
 const postIdsReportedBy = (userId) =>
   userId
-    ? FamilyPostReport.distinct("postId", { reporterId: toObjectId(userId) })
+    ? FamilyPostReport.distinct("postId", {
+        reporterId: toObjectId(userId),
+        postId: { $type: "objectId" },
+      })
+    : Promise.resolve([]);
+
+/** Family uploads this user reported — hidden on their family timeline only. */
+const uploadIdsReportedBy = (userId) =>
+  userId
+    ? FamilyPostReport.distinct("uploadId", {
+        reporterId: toObjectId(userId),
+        uploadId: { $type: "objectId" },
+      })
     : Promise.resolve([]);
 
 const notReportedByMe = (postIds = []) =>
   postIds.length ? { _id: { $nin: postIds } } : {};
 
-/** reactionCount and, for the caller, reactedByMe, joined onto rows whose _id is a wall post. */
+/** reactionCount and, for the caller, reactedByMe. Uploads match uploadId; wall posts match postId. */
 const reactionStats = (userId = null) => [
   {
     $lookup: {
       from: FamilyReaction.collection.name,
-      let: { postId: "$_id" },
+      let: {
+        itemId: "$_id",
+        isUpload: { $eq: ["$kind", "upload"] },
+      },
       pipeline: [
-        { $match: { $expr: { $eq: ["$postId", "$$postId"] } } },
+        {
+          $match: {
+            $expr: {
+              $cond: [
+                "$$isUpload",
+                { $eq: ["$uploadId", "$$itemId"] },
+                { $eq: ["$postId", "$$itemId"] },
+              ],
+            },
+          },
+        },
         {
           $group: {
             _id: null,
@@ -58,13 +83,22 @@ const pinnedByMe = (userId = null) => [
   {
     $lookup: {
       from: FamilyPostPin.collection.name,
-      let: { postId: "$_id" },
+      let: {
+        itemId: "$_id",
+        isUpload: { $eq: ["$kind", "upload"] },
+      },
       pipeline: [
         {
           $match: {
             $expr: {
               $and: [
-                { $eq: ["$postId", "$$postId"] },
+                {
+                  $cond: [
+                    "$$isUpload",
+                    { $eq: ["$uploadId", "$$itemId"] },
+                    { $eq: ["$postId", "$$itemId"] },
+                  ],
+                },
                 { $eq: ["$userId", userId ? toObjectId(userId) : null] },
               ],
             },
@@ -93,5 +127,6 @@ module.exports = {
   pinnedByMe,
   postPhotos,
   postIdsReportedBy,
+  uploadIdsReportedBy,
   notReportedByMe,
 };

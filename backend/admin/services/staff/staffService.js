@@ -35,6 +35,7 @@ const {
   resolveSubordinateStaffIds,
   assertRoleMayHaveStaffProfile,
   roleRequiresJobTitle,
+  parseAllowDeviceCheckIn,
 } = require("./staffAccess");
 const {
   hasComplianceFields,
@@ -341,6 +342,7 @@ const insertStaffProfile = async ({
   employeeCode,
   contractedWeeklyHours,
   role,
+  allowDeviceCheckIn,
   session,
 }) => {
   let membershipRole = role;
@@ -375,6 +377,7 @@ const insertStaffProfile = async ({
         contractedWeeklyHours:
           contractedWeeklyHours == null ? 37.5 : Number(contractedWeeklyHours),
         qrToken: randomToken(),
+        allowDeviceCheckIn: Boolean(allowDeviceCheckIn),
         status: StaffProfileStatus.ACTIVE,
         ...(jobTitleId ? { jobTitleId } : {}),
         ...(reportsToStaffId ? { reportsToStaffId } : {}),
@@ -904,6 +907,7 @@ const staffLookups = [
       reportsToStaffId: { $ifNull: ["$reportsToStaffId", null] },
       supervisionIntervalMonths: { $ifNull: ["$supervisionIntervalMonths", null] },
       appraisalIntervalMonths: { $ifNull: ["$appraisalIntervalMonths", null] },
+      allowDeviceCheckIn: { $eq: ["$allowDeviceCheckIn", true] },
       emergencyContactName: { $ifNull: ["$emergencyContactName", ""] },
       emergencyContactPhone: { $ifNull: ["$emergencyContactPhone", ""] },
     },
@@ -939,6 +943,7 @@ const createStaffProfile = async ({
   locationLabel,
   pin,
   status,
+  allowDeviceCheckIn,
 }) => {
   if (!userId) throw new AppError("user_id_required", 400);
   if (!branchId) throw new AppError("branch_required_for_staff", 400);
@@ -1006,6 +1011,7 @@ const createStaffProfile = async ({
       employeeCode: employment.employeeCode,
       contractedWeeklyHours,
       role: membership.role,
+      allowDeviceCheckIn: parseAllowDeviceCheckIn(allowDeviceCheckIn, false),
     });
 
     applyEmergencyContact(profile, {
@@ -1270,6 +1276,7 @@ const updateStaffProfile = async ({
   supervisorStaffId,
   supervisionIntervalMonths,
   appraisalIntervalMonths,
+  allowDeviceCheckIn,
 }) => {
   const profile = await StaffProfile.findOne({
     _id: staffProfileId,
@@ -1352,6 +1359,12 @@ const updateStaffProfile = async ({
   if (bannerUrl !== undefined) profile.bannerUrl = bannerUrl;
   if (ward !== undefined) profile.ward = ward;
   if (locationLabel !== undefined) profile.locationLabel = locationLabel;
+  if (allowDeviceCheckIn !== undefined) {
+    profile.allowDeviceCheckIn = parseAllowDeviceCheckIn(
+      allowDeviceCheckIn,
+      false
+    );
+  }
 
   if (nfcTagId !== undefined) {
     const trimmed = nfcTagId == null ? "" : String(nfcTagId).trim();

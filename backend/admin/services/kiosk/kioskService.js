@@ -576,6 +576,28 @@ const expireStalePairingSessions = async (kioskId) => {
   );
 };
 
+const loadKioskByScanToken = async (scanToken) => {
+  const kiosk = await Kiosk.findOne({
+    scanToken: String(scanToken || "").trim(),
+    scanTokenExpiresAt: { $gt: new Date() },
+    setupStatus: KioskSetupStatus.REGISTERED,
+  }).lean();
+  if (!kiosk) throw new AppError("kiosk_scan_token_invalid", 400);
+  if (kiosk.kioskMode === KioskMode.LOCKED) throw new AppError("kiosk_locked", 403);
+  return kiosk;
+};
+
+const replacePendingPairing = async (kioskId) => {
+  await expireStalePairingSessions(kioskId);
+  await KioskPairingSession.updateMany(
+    {
+      kioskId,
+      status: KioskPairingStatus.PENDING_CONFIRMATION,
+    },
+    { $set: { status: KioskPairingStatus.CANCELLED } }
+  );
+};
+
 const scanKioskFromPhone = async ({
   scanToken,
   userId,
@@ -725,6 +747,63 @@ const scanContractorFromPhone = async ({ scanToken, userId }) => {
   };
 };
 
+const scanFamilyFromPhone = async ({
+  scanToken,
+  visit,
+  invitationId,
+  visitorName,
+}) => {
+  const kiosk = await loadKioskByScanToken(scanToken);
+  if (String(kiosk.branchId) !== String(visit.branchId)) {
+    throw new AppError("visit_wrong_kiosk", 403);
+  }
+
+  const branch = await Branch.findById(kiosk.branchId)
+    .select("organizationId status")
+    .lean();
+  if (!branch || branch.status !== BranchStatus.ACTIVE) {
+    throw new AppError("branch_not_active", 403);
+  }
+  if (String(branch.organizationId) !== String(visit.organizationId)) {
+    throw new AppError("visit_wrong_kiosk", 403);
+  }
+
+  const invitation = await Invitation.findOne({
+    _id: invitationId,
+    branchId: kiosk.branchId,
+    status: { $in: visitorInvitationService.OPEN_INVITE_STATUSES },
+  }).lean();
+  if (!invitation) throw new AppError("visit_pass_unavailable", 409);
+  if (invitation.visitingUntil && invitation.visitingUntil.getTime() < Date.now()) {
+    throw new AppError("invitation_expired", 400);
+  }
+
+  await replacePendingPairing(kiosk._id);
+
+  const session = await KioskPairingSession.create({
+    kioskId: kiosk._id,
+    branchId: kiosk.branchId,
+    organizationId: branch.organizationId,
+    familyVisitId: visit._id,
+    invitationId: invitation._id,
+    scanToken: kiosk.scanToken,
+    status: KioskPairingStatus.PENDING_CONFIRMATION,
+    expiresAt: new Date(Date.now() + PAIRING_SESSION_TTL_MS),
+  });
+
+  emitKioskPairingReady({ kioskId: kiosk._id, session });
+
+  return {
+    sessionId: session._id,
+    kind: "family",
+    kioskId: kiosk._id,
+    branchId: kiosk.branchId,
+    expiresAt: session.expiresAt,
+    visitId: visit._id,
+    visitorName: visitorName || invitation.visitorName || "",
+  };
+};
+
 const getPendingPairing = async ({ kioskId }) => {
   await expireStalePairingSessions(kioskId);
 
@@ -736,14 +815,43 @@ const getPendingPairing = async ({ kioskId }) => {
     .sort({ createdAt: -1 })
     .lean();
 
-  if (!session) return { session: null, staff: null, contractor: null };
+  if (!session) return { session: null, staff: null, contractor: null, family: null };
 
   const pending = {
     sessionId: session._id,
     status: session.status,
     expiresAt: session.expiresAt,
-    kind: session.externalPersonId ? "contractor" : "staff",
+    kind: session.familyVisitId
+      ? "family"
+      : session.externalPersonId
+        ? "contractor"
+        : "staff",
   };
+
+  if (session.familyVisitId) {
+    const invitation = await Invitation.findById(session.invitationId)
+      .select(
+        "visitorName visitorEmail arrivalAt visitingUntil instructions status residentId"
+      )
+      .lean();
+    if (!invitation) return { session: null, staff: null, contractor: null, family: null };
+    return {
+      session: pending,
+      staff: null,
+      contractor: null,
+      family: {
+        visitId: session.familyVisitId,
+        invitationId: invitation._id,
+        visitorName: invitation.visitorName,
+        visitorEmail: invitation.visitorEmail || "",
+        arrivalAt: invitation.arrivalAt,
+        visitingUntil: invitation.visitingUntil,
+        instructions: invitation.instructions || "",
+        status: invitation.status,
+        residentId: invitation.residentId || null,
+      },
+    };
+  }
 
   if (session.externalPersonId) {
     const [person, invitation] = await Promise.all([
@@ -756,7 +864,7 @@ const getPendingPairing = async ({ kioskId }) => {
         )
         .lean(),
     ]);
-    if (!person) return { session: null, staff: null, contractor: null };
+    if (!person) return { session: null, staff: null, contractor: null, family: null };
 
     let hostName = "";
     if (invitation?.hostStaffId) {
@@ -772,6 +880,7 @@ const getPendingPairing = async ({ kioskId }) => {
     return {
       session: pending,
       staff: null,
+      family: null,
       contractor: {
         externalPersonId: person._id,
         name: person.name,
@@ -802,13 +911,14 @@ const getPendingPairing = async ({ kioskId }) => {
   const profile = await StaffProfile.findById(session.staffId)
     .select("+pinHash")
     .lean();
-  if (!profile) return { session: null, staff: null, contractor: null };
+  if (!profile) return { session: null, staff: null, contractor: null, family: null };
 
   const staff = await shapeStaffPreview(profile);
   return {
     session: pending,
     staff,
     contractor: null,
+    family: null,
   };
 };
 
@@ -829,6 +939,35 @@ const confirmPairingAndClockIn = async ({
   }).lean();
 
   if (!session) throw new AppError("kiosk_pairing_not_found", 404);
+
+  if (session.familyVisitId) {
+    const kioskVisitService = require("@adminServices/kiosk/kioskVisitService");
+    const visit = await kioskVisitService.confirmFamilyQrCheckIn({
+      organizationId,
+      branchId,
+      kioskId,
+      invitationId: session.invitationId,
+      photoUrl: image,
+    });
+    await KioskPairingSession.updateOne(
+      { _id: session._id },
+      {
+        $set: {
+          status: KioskPairingStatus.CONFIRMED,
+          confirmedAt: new Date(),
+        },
+      }
+    );
+    touchLastCheckIn(kioskId);
+    recordKioskActivity({
+      kioskId,
+      branchId,
+      type: KioskActivityType.CHECK_IN,
+      name: visit?.person?.name,
+      externalPersonId: visit?.person?._id,
+    });
+    return { kind: "family", visit };
+  }
 
   if (session.externalPersonId) {
     const kioskVisitService = require("@adminServices/kiosk/kioskVisitService");
@@ -1936,6 +2075,7 @@ module.exports = {
   getKioskQr,
   scanKioskFromPhone,
   scanContractorFromPhone,
+  scanFamilyFromPhone,
   getPendingPairing,
   confirmPairingAndClockIn,
   cancelPairing,

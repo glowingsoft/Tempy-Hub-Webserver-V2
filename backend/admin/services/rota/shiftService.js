@@ -356,17 +356,16 @@ const findLinkedAttendance = (shiftId) =>
 const assertNoStaffOverlap = async (shift) => {
   if (!shift.staffId) return;
 
-  const clash = await Shift.findOne({
-    _id: { $ne: shift._id },
+  const match = {
     organizationId: shift.organizationId,
     staffId: shift.staffId,
     status: ShiftStatus.SCHEDULED,
     startsAt: { $lt: shift.endsAt },
     endsAt: { $gt: shift.startsAt },
-  })
-    .select("_id")
-    .lean();
+  };
+  if (shift._id) match._id = { $ne: shift._id };
 
+  const clash = await Shift.findOne(match).select("_id").lean();
   if (clash) throw new AppError("shift_overlaps_existing", 409);
 };
 
@@ -574,6 +573,13 @@ const createShift = async ({
       throw new AppError("staff_not_in_branch", 400);
     }
   }
+
+  await assertNoStaffOverlap({
+    organizationId,
+    staffId: staffId || null,
+    startsAt: times.startsAt,
+    endsAt: times.endsAt,
+  });
 
   const isOpen = !staffId;
   const shift = await Shift.create({
@@ -1294,6 +1300,13 @@ const approveClaim = async ({
   if (!shift) throw new AppError("shift_not_open", 400);
 
   assertShiftHasNotStarted(shift);
+  await assertNoStaffOverlap({
+    _id: shift._id,
+    organizationId,
+    staffId: claim.staffId,
+    startsAt: shift.startsAt,
+    endsAt: shift.endsAt,
+  });
 
   const standing = await actorStanding(actor, organizationId);
   await assertMayApproveForStaff({
@@ -1312,6 +1325,7 @@ const approveClaim = async ({
 
   const session = await mongoose.startSession();
   session.startTransaction();
+  let otherPending = [];
 
   try {
     claim.status = ShiftClaimStatus.APPROVED;
@@ -1326,22 +1340,31 @@ const approveClaim = async ({
     shift.filledByClaimId = claim._id;
     await shift.save({ session });
 
-    await ShiftClaim.updateMany(
-      {
-        shiftId: shift._id,
-        _id: { $ne: claim._id },
-        status: ShiftClaimStatus.PENDING,
-      },
-      {
-        $set: {
-          status: ShiftClaimStatus.REJECTED,
-          decidedBy: actor._id,
-          decidedAt: new Date(),
-          decisionNote: "Another claim was approved",
+    otherPending = await ShiftClaim.find({
+      shiftId: shift._id,
+      _id: { $ne: claim._id },
+      status: ShiftClaimStatus.PENDING,
+    })
+      .select("_id staffId")
+      .lean()
+      .session(session);
+
+    if (otherPending.length) {
+      await ShiftClaim.updateMany(
+        {
+          _id: { $in: otherPending.map((row) => row._id) },
         },
-      },
-      { session }
-    );
+        {
+          $set: {
+            status: ShiftClaimStatus.REJECTED,
+            decidedBy: actor._id,
+            decidedAt: new Date(),
+            decisionNote: "Another claim was approved",
+          },
+        },
+        { session }
+      );
+    }
 
     await session.commitTransaction();
   } catch (error) {
@@ -1351,16 +1374,30 @@ const approveClaim = async ({
     session.endSession();
   }
 
-
-  await notifyStaff({
-    staffId: claim.staffId,
-    subjectId: actor._id,
-    type: NotificationTypes.SHIFT_CLAIM_UPDATE,
-    objectId: claim._id,
-    objectType: "shiftClaim",
-    title: "Shift claim approved",
-    body: `Your claim for the shift on ${whenOf(shift.startsAt, await branchTimezone(shift.branchId))} was approved.`,
-  });
+  const timezone = await branchTimezone(shift.branchId);
+  const when = whenOf(shift.startsAt, timezone);
+  await Promise.all([
+    notifyStaff({
+      staffId: claim.staffId,
+      subjectId: actor._id,
+      type: NotificationTypes.SHIFT_CLAIM_UPDATE,
+      objectId: claim._id,
+      objectType: "shiftClaim",
+      title: "Shift claim approved",
+      body: `Your claim for the shift on ${when} was approved.`,
+    }),
+    ...otherPending.map((row) =>
+      notifyStaff({
+        staffId: row.staffId,
+        subjectId: actor._id,
+        type: NotificationTypes.SHIFT_CLAIM_UPDATE,
+        objectId: row._id,
+        objectType: "shiftClaim",
+        title: "Shift claim rejected",
+        body: `Your claim for the shift on ${when} was not approved.`,
+      })
+    ),
+  ]);
 
   const [shiftDetails] = await attachShiftDetails([shift.toObject()]);
   return { claim: claim.toObject(), shift: shiftDetails };

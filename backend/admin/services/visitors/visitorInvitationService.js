@@ -150,6 +150,23 @@ const loadOrgName = async (organizationId, fallback) => {
   return org?.name || "";
 };
 
+/**
+ * Persist expired status when visitingUntil is already in the past.
+ * visitingUntil is stored as UTC; compare to Date.now() so London/Karachi
+ * (and any IANA zone) stay correct — do not shift by branch timezone.
+ */
+const expireOverdueInvitations = async ({ organizationId, branchId } = {}) => {
+  const filter = {
+    status: { $in: OPEN_INVITE_STATUSES },
+    visitingUntil: { $lte: new Date() },
+  };
+  if (organizationId) filter.organizationId = toObjectId(organizationId);
+  if (branchId) filter.branchId = toObjectId(branchId);
+  await Invitation.updateMany(filter, {
+    $set: { status: InvitationStatus.EXPIRED },
+  });
+};
+
 const findOpenInvite = async ({ branchId, inviteCode }) => {
   const code = normalizeCode(inviteCode);
   if (!code) throw new AppError("invite_code_required", 400);
@@ -299,6 +316,11 @@ const listVisitorInvitations = async ({
     await assertBranchInOrganization(scopedBranchId, organizationId);
   }
 
+  await expireOverdueInvitations({
+    organizationId,
+    branchId: scopedBranchId,
+  });
+
   const match = { organizationId: toObjectId(organizationId) };
   if (scopedBranchId) match.branchId = toObjectId(scopedBranchId);
 
@@ -416,6 +438,7 @@ const markInvitationCheckedIn = async ({ invitation, visitSessionId }) => {
 
 module.exports = {
   OPEN_INVITE_STATUSES,
+  expireOverdueInvitations,
   createVisitorInvitation,
   listVisitorInvitations,
   resendVisitorInvitation,

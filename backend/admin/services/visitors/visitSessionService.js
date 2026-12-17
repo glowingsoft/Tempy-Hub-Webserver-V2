@@ -41,6 +41,7 @@ const VISIT_SESSION_STATUSES = Object.values(VisitSessionStatus);
 
 const VISITOR_AUTO_CHECKOUT_AFTER_VISIT_UNTIL_HOURS = 1;
 const VISITOR_AUTO_CHECKOUT_AFTER_CHECK_IN_HOURS = 10;
+const VISITOR_AWAITING_APPROVAL_HOURS = 12;
 const VISITOR_AUTO_CHECKOUT_BATCH = 200;
 
 const closeExpiredVisitSessions = async ({ branchId } = {}) => {
@@ -133,6 +134,47 @@ const closeExpiredVisitSessions = async ({ branchId } = {}) => {
           $set: {
             status: VisitSessionStatus.CHECKED_OUT,
             checkOutAt: session.dueAt,
+            autoClosed: true,
+          },
+        },
+      },
+    }))
+  );
+  return { scanned: sessions.length, closed: result.modifiedCount || 0 };
+};
+
+const closeExpiredAwaitingVisitSessions = async ({ branchId } = {}) => {
+  const cutoff = new Date(
+    Date.now() - VISITOR_AWAITING_APPROVAL_HOURS * 3600000
+  );
+  const match = {
+    status: VisitSessionStatus.AWAITING_APPROVAL,
+    checkOutAt: null,
+    $or: [
+      { arrivedAt: { $lte: cutoff } },
+      { arrivedAt: null, checkInAt: { $lte: cutoff } },
+    ],
+  };
+  if (branchId) match.branchId = toObjectId(branchId) || branchId;
+
+  const sessions = await VisitSession.find(match)
+    .select("_id")
+    .sort({ arrivedAt: 1, checkInAt: 1 })
+    .limit(VISITOR_AUTO_CHECKOUT_BATCH)
+    .lean();
+  if (!sessions.length) return { scanned: 0, closed: 0 };
+
+  const result = await VisitSession.bulkWrite(
+    sessions.map((session) => ({
+      updateOne: {
+        filter: {
+          _id: session._id,
+          status: VisitSessionStatus.AWAITING_APPROVAL,
+          checkOutAt: null,
+        },
+        update: {
+          $set: {
+            status: VisitSessionStatus.DENIED,
             autoClosed: true,
           },
         },
@@ -960,4 +1002,5 @@ module.exports = {
   getVisitAnalytics,
   visitorCheckInsReport,
   closeExpiredVisitSessions,
+  closeExpiredAwaitingVisitSessions,
 };

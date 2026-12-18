@@ -53,6 +53,7 @@ const {
   ExternalPersonType,
   BadgeType,
   KioskActivityType,
+  InvitationStatus,
 } = require("@models/domainEnums");
 
 const MIN_SEARCH_LENGTH = 2;
@@ -771,9 +772,12 @@ const scanFamilyFromPhone = async ({
   const invitation = await Invitation.findOne({
     _id: invitationId,
     branchId: kiosk.branchId,
-    status: { $in: visitorInvitationService.OPEN_INVITE_STATUSES },
   }).lean();
   if (!invitation) throw new AppError("visit_pass_unavailable", 409);
+  if (invitation.status === InvitationStatus.CHECKED_IN)
+    throw new AppError("visit_already_checked_in", 409);
+  if (!visitorInvitationService.OPEN_INVITE_STATUSES.includes(invitation.status))
+    throw new AppError("visit_pass_unavailable", 409);
   if (invitation.visitingUntil && invitation.visitingUntil.getTime() < Date.now()) {
     throw new AppError("invitation_expired", 400);
   }

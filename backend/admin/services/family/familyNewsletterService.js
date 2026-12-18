@@ -33,6 +33,10 @@ const {
   joinOne,
 } = require("@appServices/family/familyPipeline");
 const { resolveSite, assertMayChangeSite } = require("./familySite");
+const {
+  snapshotBrand,
+  presentBrand,
+} = require("./familyBrandService");
 
 const MAX_HIGHLIGHTS = 12;
 const MAX_COMING_UP = 20;
@@ -443,6 +447,7 @@ const getNewsletter = async ({ organizationId, branchId, newsletterId }) => {
       $addFields: {
         authorName: { $ifNull: ["$author.name", ""] },
         homeName: { $ifNull: ["$branch.name", ""] },
+        liveBrand: { $ifNull: ["$branch.familyBrand", {}] },
       },
     },
     { $project: { author: 0, branch: 0, pdfKey: 0 } },
@@ -467,10 +472,12 @@ const getNewsletter = async ({ organizationId, branchId, newsletterId }) => {
   const urlOf = new Map(media.map((item) => [String(item._id), item.url]));
   const photoUrl = (id) => (id ? urlOf.get(String(id)) || "" : "");
 
-  const { _id, ...rest } = newsletter;
+  const { _id, liveBrand, brand, ...rest } = newsletter;
+  const frozen = newsletter.status === FamilyNewsletterStatus.SENT;
   return {
     newsletterId: _id,
     ...rest,
+    brand: presentBrand(frozen ? brand : liveBrand),
     organizationName: organization?.name || "",
     periodLabel: moment.utc(`${newsletter.month}-01`).format("MMMM YYYY"),
     counts: {
@@ -1004,6 +1011,16 @@ const slug = (text) =>
 const pdfFilename = (newsletter, homeName) =>
   `${slug(newsletter.footer?.homeName || homeName || "home")}-${newsletter.month}-newsletter.pdf`;
 
+const loadBuffer = async (key) => {
+  if (!key) return null;
+  try {
+    return await uploadAwsService.getObject(key);
+  } catch (error) {
+    console.error("family newsletter photo unreadable", error.message);
+    return null;
+  }
+};
+
 const loadPhotos = async (newsletter) => {
   const ids = [
     ...new Set(
@@ -1016,26 +1033,29 @@ const loadPhotos = async (newsletter) => {
         .map(String),
     ),
   ];
-  if (!ids.length) return new Map();
-
-  const media = await FamilyMedia.aggregate([
-    { $match: { _id: { $in: ids.map(toObjectId) } } },
-    { $project: { storageKey: 1 } },
-  ]);
+  const media = ids.length
+    ? await FamilyMedia.aggregate([
+        { $match: { _id: { $in: ids.map(toObjectId) } } },
+        { $project: { storageKey: 1 } },
+      ])
+    : [];
   const loaded = await Promise.all(
     media.map(async (item) => {
-      try {
-        return [
-          String(item._id),
-          await uploadAwsService.getObject(item.storageKey),
-        ];
-      } catch (error) {
-        console.error("family newsletter photo unreadable", error.message);
-        return null;
-      }
+      const buffer = await loadBuffer(item.storageKey);
+      return buffer ? [String(item._id), buffer] : null;
     }),
   );
-  return new Map(loaded.filter(Boolean));
+  const photos = new Map(loaded.filter(Boolean));
+  const logo = await loadBuffer(newsletter.brand?.logoKey);
+  if (logo) photos.set("logo", logo);
+  const valueIcons = newsletter.brand?.items || [];
+  await Promise.all(
+    valueIcons.map(async (item, index) => {
+      const buffer = await loadBuffer(item.icon);
+      if (buffer) photos.set(`value-${index}`, buffer);
+    }),
+  );
+  return photos;
 };
 
 const buildPdf = async (newsletter) => {
@@ -1043,20 +1063,29 @@ const buildPdf = async (newsletter) => {
     newsletter.status === FamilyNewsletterStatus.SENT
       ? newsletter
       : { ...newsletter, ...(await pruneForSend(newsletter)) };
-  const [[branch], [organization], photos] = await Promise.all([
+  const frozen =
+    newsletter.status === FamilyNewsletterStatus.SENT ||
+    newsletter.status === FamilyNewsletterStatus.SENDING;
+  const [[branch], [organization]] = await Promise.all([
     Branch.aggregate([
       { $match: { _id: newsletter.branchId } },
-      { $project: { name: 1, timezone: 1 } },
+      { $project: { name: 1, timezone: 1, familyBrand: 1 } },
     ]),
     Organization.aggregate([
       { $match: { _id: newsletter.organizationId } },
       { $project: { name: 1 } },
     ]),
-    loadPhotos(content),
   ]);
+  const brand = snapshotBrand(
+    frozen && (content.brand?.logoKey || content.brand?.items?.length)
+      ? content.brand
+      : branch?.familyBrand,
+  );
+  const withBrand = { ...content, brand };
+  const photos = await loadPhotos(withBrand);
 
   const buffer = await renderNewsletterPdf({
-    newsletter: content,
+    newsletter: withBrand,
     organizationName: organization?.name || "",
     photos,
     timezone: branch?.timezone || "Europe/London",
@@ -1144,9 +1173,15 @@ const deliver = async (newsletter) => {
   const content = await pruneForSend(newsletter);
   const [branch] = await Branch.aggregate([
     { $match: { _id: newsletter.branchId } },
-    { $project: { name: 1 } },
+    { $project: { name: 1, familyBrand: 1 } },
   ]);
   const homeName = branch?.name || "";
+  const brand = snapshotBrand(
+    newsletter.brand?.logoKey || newsletter.brand?.items?.length
+      ? newsletter.brand
+      : branch?.familyBrand,
+  );
+  newsletter = { ...newsletter, ...content, brand };
 
   // Each channel is recorded as it finishes, so a resumed send skips what is done.
   const log = { ...(newsletter.deliveryLog || {}) };
@@ -1159,7 +1194,7 @@ const deliver = async (newsletter) => {
     } else {
       try {
         const outcome = await handler({
-          newsletter: { ...newsletter, ...content },
+          newsletter,
           homeName,
           ctx,
         });
@@ -1187,6 +1222,7 @@ const deliver = async (newsletter) => {
     {
       $set: {
         ...content,
+        brand,
         status: FamilyNewsletterStatus.SENT,
         sentAt: new Date(),
         sentTo,

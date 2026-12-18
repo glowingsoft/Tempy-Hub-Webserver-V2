@@ -70,6 +70,11 @@ router.get(
   familyStaffController.downloadGazettePdf,
 );
 router.get(
+  "/family-brand",
+  canViewFamily,
+  familyStaffController.getFamilyBrand,
+);
+router.get(
   "/family-newsletters",
   canViewFamily,
   familyStaffController.listNewsletters,

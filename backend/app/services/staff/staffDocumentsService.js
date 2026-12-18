@@ -193,19 +193,9 @@ const getStaffDocument = async ({ actor, organizationId, documentId }) => {
   return shapeStaffDocument(row, staff);
 };
 
-const signStaffDocument = async ({
-  actor,
-  organizationId,
-  documentId,
-  signatureUrl,
-  ipAddress,
-  userAgent,
-}) => {
+const loadVisibleDocument = async ({ actor, organizationId, documentId }) => {
   const orgOid = toOid(organizationId, "invalid_organization_id");
   const staff = await loadStaff(actor, orgOid);
-  const url = String(signatureUrl || "").trim();
-  if (!url) throw new AppError("signature_required", 400);
-
   const doc = await Document.findOne({
     _id: toOid(documentId, "invalid_document_id"),
     ...visibleMatch(orgOid, staff.branchId),
@@ -213,16 +203,24 @@ const signStaffDocument = async ({
     .select("requiresSignature currentVersionId signers signersOnly")
     .lean();
   if (!doc) throw new AppError("document_not_found", 404);
-  if (!doc.requiresSignature || !mustSign(doc, staff)) {
-    throw new AppError("document_not_signable", 400);
-  }
   if (!doc.currentVersionId) throw new AppError("document_version_missing", 400);
+  return { orgOid, staff, doc };
+};
 
+const recordStaffSignature = async ({
+  actor,
+  staff,
+  doc,
+  signatureUrl,
+  alreadyKey,
+  ipAddress,
+  userAgent,
+}) => {
   const exists = await DocumentSignature.exists({
     documentVersionId: doc.currentVersionId,
     signerStaffId: staff._id,
   });
-  if (exists) throw new AppError("document_already_signed", 409);
+  if (exists) throw new AppError(alreadyKey, 409);
 
   try {
     await DocumentSignature.create({
@@ -232,15 +230,75 @@ const signStaffDocument = async ({
       signerUserId: actor._id,
       signerStaffId: staff._id,
       signerName: actor.name || "",
-      signatureUrl: url,
+      signatureUrl: signatureUrl || "",
       signedAt: new Date(),
       ipAddress: ipAddress || "",
       userAgent: userAgent || "",
     });
   } catch (error) {
-    if (duplicateKey(error)) throw new AppError("document_already_signed", 409);
+    if (duplicateKey(error)) throw new AppError(alreadyKey, 409);
     throw error;
   }
+};
+
+const signStaffDocument = async ({
+  actor,
+  organizationId,
+  documentId,
+  signatureUrl,
+  ipAddress,
+  userAgent,
+}) => {
+  const url = String(signatureUrl || "").trim();
+  if (!url) throw new AppError("signature_required", 400);
+
+  const { orgOid, staff, doc } = await loadVisibleDocument({
+    actor,
+    organizationId,
+    documentId,
+  });
+  if (!doc.requiresSignature || !mustSign(doc, staff)) {
+    throw new AppError("document_not_signable", 400);
+  }
+
+  await recordStaffSignature({
+    actor,
+    staff,
+    doc,
+    signatureUrl: url,
+    alreadyKey: "document_already_signed",
+    ipAddress,
+    userAgent,
+  });
+
+  return getStaffDocument({ actor, organizationId: orgOid, documentId: doc._id });
+};
+
+const acknowledgeStaffDocument = async ({
+  actor,
+  organizationId,
+  documentId,
+  ipAddress,
+  userAgent,
+}) => {
+  const { orgOid, staff, doc } = await loadVisibleDocument({
+    actor,
+    organizationId,
+    documentId,
+  });
+  if (doc.requiresSignature !== false) {
+    throw new AppError("document_not_acknowledgeable", 400);
+  }
+
+  await recordStaffSignature({
+    actor,
+    staff,
+    doc,
+    signatureUrl: "",
+    alreadyKey: "document_already_acknowledged",
+    ipAddress,
+    userAgent,
+  });
 
   return getStaffDocument({ actor, organizationId: orgOid, documentId: doc._id });
 };
@@ -249,4 +307,5 @@ module.exports = {
   listStaffDocuments,
   getStaffDocument,
   signStaffDocument,
+  acknowledgeStaffDocument,
 };

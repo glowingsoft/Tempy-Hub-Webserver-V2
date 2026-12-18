@@ -81,6 +81,27 @@ const branchSchema = new mongoose.Schema(
         default: undefined,
       },
     },
+    /** Logo and core values for Family newsletters; one copy per site, reused until staff change it. */
+    familyBrand: {
+      logoKey: { type: String, default: "" },
+      logoUrl: { type: String, default: "" },
+      heading: { type: String, default: "Our values" },
+      colors: {
+        primary: { type: String, default: "#1f3a5f" },
+        accent: { type: String, default: "#c8553d" },
+        headerText: { type: String, default: "#ffffff" },
+      },
+      items: {
+        type: [
+          {
+            _id: false,
+            icon: { type: String, default: "", trim: true },
+            title: { type: String, required: true, trim: true },
+          },
+        ],
+        default: [],
+      },
+    },
     activatedAt: { type: Date, default: null },
     /** Site manager responsible for this branch; set at creation or via PATCH. */
     managerUserId: {

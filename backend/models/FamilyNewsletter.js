@@ -35,6 +35,28 @@ const familyNewsletterSchema = new mongoose.Schema(
       notices: { type: Boolean, default: true },
       newResidents: { type: Boolean, default: true },
       gallery: { type: Boolean, default: true },
+      values: { type: Boolean, default: true },
+    },
+    /** Copied from the site at send so a later logo or values change does not rewrite a sent issue. */
+    brand: {
+      logoKey: { type: String, default: "" },
+      logoUrl: { type: String, default: "" },
+      heading: { type: String, default: "" },
+      colors: {
+        primary: { type: String, default: "" },
+        accent: { type: String, default: "" },
+        headerText: { type: String, default: "" },
+      },
+      items: {
+        type: [
+          {
+            _id: false,
+            icon: { type: String, default: "", trim: true },
+            title: { type: String, required: true, trim: true },
+          },
+        ],
+        default: [],
+      },
     },
     welcome: {
       text: { type: String, default: "" },

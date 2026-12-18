@@ -18,6 +18,7 @@ const COLORS = {
 
 const PHOTO_WIDTH = 900;
 const PHOTO_QUALITY = 80;
+const LOGO_SIZE = 256;
 const TEMPLATE_ROOT = path.join(__dirname, "../../../assets/pdf");
 const TEMPLATE_DIR = path.join(TEMPLATE_ROOT, "family");
 
@@ -110,14 +111,35 @@ const prepareImage = async (buffer) => {
   }
 };
 
+/** Keep alpha so a PNG logo is not flattened to black JPEG in the header. */
+const prepareLogo = async (buffer) => {
+  try {
+    return await sharp(buffer, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize({
+        width: LOGO_SIZE,
+        height: LOGO_SIZE,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .png()
+      .toBuffer();
+  } catch (error) {
+    return null;
+  }
+};
+
 const photoUris = async (photos) => {
   const uris = new Map();
   await Promise.all(
     [...photos.entries()].map(async ([id, bytes]) => {
-      const image = await prepareImage(bytes);
+      const isLogo = String(id) === "logo";
+      const image = isLogo ? await prepareLogo(bytes) : await prepareImage(bytes);
       uris.set(
         String(id),
-        image ? `data:image/jpeg;base64,${image.toString("base64")}` : null,
+        image
+          ? `data:image/${isLogo ? "png" : "jpeg"};base64,${image.toString("base64")}`
+          : null,
       );
     }),
   );

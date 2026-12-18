@@ -72,6 +72,27 @@ const signDocument = async (req, res) => {
   }
 };
 
+const acknowledgeDocument = async (req, res) => {
+  if (!validateParams(req, res, { objectIdFields: ["documentId"] })) return;
+  try {
+    const data = await staffDocumentsService.acknowledgeStaffDocument({
+      actor: req.user,
+      organizationId: req.orgId,
+      documentId: req.params.documentId,
+      ipAddress: req.ip,
+      userAgent: req.get("user-agent") || "",
+    });
+    return sendResponse({
+      res,
+      statusCode: 200,
+      translationKey: "document_acknowledged_successfully",
+      data,
+    });
+  } catch (error) {
+    return handleServiceError(res, error, "some_thing_went_wrong");
+  }
+};
+
 const listLibrary = respond(
   (req) =>
     documentScreenService.getDocumentsScreen({
@@ -231,6 +252,7 @@ module.exports = {
   listDocuments,
   getDocument,
   signDocument,
+  acknowledgeDocument,
   listLibrary,
   getSignatureRequest,
   sendForSignature,

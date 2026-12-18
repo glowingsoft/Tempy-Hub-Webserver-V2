@@ -263,6 +263,22 @@ const autoCheckoutHours = (settings = {}) => ({
   ),
 });
 
+/** One indexed write: only a still-scheduled, rostered shift with both punches. */
+const completeRosteredShifts = async (days) => {
+  const ids = [
+    ...new Set(
+      (Array.isArray(days) ? days : [days])
+        .filter((day) => day?.shiftId && day.clockInAt && day.clockOutAt)
+        .map((day) => String(day.shiftId)),
+    ),
+  ];
+  if (!ids.length) return;
+  await Shift.updateMany(
+    { _id: { $in: ids }, status: ShiftStatus.SCHEDULED },
+    { $set: { status: ShiftStatus.COMPLETED } },
+  );
+};
+
 const autoCheckoutDueAtMs = (day, shift, settings) => {
   const { afterShiftEnd, afterClockIn } = autoCheckoutHours(settings);
   const fromClockIn =
@@ -300,6 +316,7 @@ const closeExpiredOpenSessions = async ({ branchId, staffId } = {}) => {
 
   const now = Date.now();
   const ops = [];
+  const closedDays = [];
   const branchDefaultOps = [];
   for (const day of days) {
     const stored = settingsByBranch.get(String(day.branchId)) || {};
@@ -341,6 +358,11 @@ const closeExpiredOpenSessions = async ({ branchId, staffId } = {}) => {
         update: { $set: next },
       },
     });
+    closedDays.push({
+      shiftId: day.shiftId,
+      clockInAt: day.clockInAt,
+      clockOutAt,
+    });
   }
 
   const missingSettingIds = [...new Set(branchDefaultOps)];
@@ -370,6 +392,7 @@ const closeExpiredOpenSessions = async ({ branchId, staffId } = {}) => {
 
   if (!ops.length) return { scanned: days.length, closed: 0 };
   const result = await AttendanceDay.bulkWrite(ops);
+  await completeRosteredShifts(closedDays);
   return { scanned: days.length, closed: result.modifiedCount || 0 };
 };
 
@@ -1131,6 +1154,7 @@ const clockOut = async ({
   day.workedMinutes = computeWorkedMinutes(day, settings);
   if (eventId && !day.clientEventId) day.clientEventId = eventId;
   await day.save();
+  await completeRosteredShifts(day);
 
   return day.toObject();
 };
@@ -1224,6 +1248,7 @@ const clockOutForStaff = async ({
   day.workedMinutes = computeWorkedMinutes(day, settings);
   if (eventId && !day.clientEventId) day.clientEventId = eventId;
   await day.save();
+  await completeRosteredShifts(day);
 
   return day.toObject();
 };
@@ -1919,6 +1944,7 @@ const updateAttendanceDay = async ({
 
   if (!day.isModified()) throw new AppError("nothing_to_update", 400);
   await day.save();
+  await completeRosteredShifts(day);
 
   const [enriched] = await attachAttendanceDetails([day.toObject()]);
   return enriched;
@@ -2016,6 +2042,7 @@ const approveChangeRequest = async ({
   request.reviewedBy = actor._id;
 
   await Promise.all([day.save(), request.save()]);
+  await completeRosteredShifts(day);
 
   return { request: request.toObject(), attendanceDay: day.toObject() };
 };

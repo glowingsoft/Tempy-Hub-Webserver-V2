@@ -1,13 +1,18 @@
 const mongoose = require("mongoose");
 const { FamilyPostReportStatus } = require("./domainEnums");
 
-/** A family member flagged a wall post. The poster is never told who; staff can see. */
+/** A family member flagged a wall post or family upload. The poster is never told who. */
 const familyPostReportSchema = new mongoose.Schema(
   {
     postId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "FamilyPost",
-      required: true,
+      default: null,
+    },
+    uploadId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "FamilyUpload",
+      default: null,
     },
     organizationId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -40,11 +45,22 @@ const familyPostReportSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-familyPostReportSchema.index({ postId: 1, reporterId: 1 }, { unique: true });
+familyPostReportSchema.index(
+  { postId: 1, reporterId: 1 },
+  { unique: true, partialFilterExpression: { postId: { $type: "objectId" } } },
+);
+familyPostReportSchema.index(
+  { uploadId: 1, reporterId: 1 },
+  { unique: true, partialFilterExpression: { uploadId: { $type: "objectId" } } },
+);
 familyPostReportSchema.index({ organizationId: 1, status: 1, createdAt: -1 });
+
+const { dropLegacyUniqueIfUnpartial } = require("./dropLegacyUniqueIndex");
 
 const FamilyPostReport =
   mongoose.models.FamilyPostReport ||
   mongoose.model("FamilyPostReport", familyPostReportSchema);
+
+dropLegacyUniqueIfUnpartial(FamilyPostReport, "postId_1_reporterId_1");
 
 module.exports = { FamilyPostReport };

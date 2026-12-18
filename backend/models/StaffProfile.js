@@ -61,6 +61,8 @@ const staffProfileSchema = new mongoose.Schema(
     qrToken: { type: String, required: true, unique: true },
     /** Omitted until a tag is assigned — do not store null (breaks sparse unique). */
     nfcTagId: { type: String, trim: true },
+    /** Phone/app clock-in; kiosk QR/PIN/NFC stay available when false. */
+    allowDeviceCheckIn: { type: Boolean, default: false },
     pinHash: { type: String, default: "" },
     ward: { type: String, default: "" },
     locationLabel: { type: String, default: "" },

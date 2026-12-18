@@ -17,6 +17,8 @@ const {
 } = require("@utils/paginate");
 const { generateMeta } = require("@utils/responseUtil");
 const { AppError } = require("@services/_errors/AppError");
+const { sendTransactionalEmail } = require("@utils/mailer");
+const { staffKioskPinEmailTemplate } = require("@utils/emailTemplates");
 const {
   JobTitleLevel,
   StaffProfileStatus,
@@ -33,6 +35,7 @@ const {
   resolveSubordinateStaffIds,
   assertRoleMayHaveStaffProfile,
   roleRequiresJobTitle,
+  parseAllowDeviceCheckIn,
 } = require("./staffAccess");
 const {
   hasComplianceFields,
@@ -40,6 +43,35 @@ const {
 } = require("./complianceSettings");
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+const notifyStaffKioskPin = ({ userId, organizationId, branchId, pin }) => {
+  const code = String(pin || "");
+  if (!userId || !/^\d{4,8}$/.test(code)) return;
+
+  Promise.all([
+    User.findById(userId).select("email name").lean(),
+    Organization.findById(organizationId).select("name").lean(),
+    Branch.findById(branchId).select("name").lean(),
+  ])
+    .then(([user, organization, branch]) => {
+      const to = String(user?.email || "").trim();
+      if (!to) return null;
+      const organizationName = organization?.name || "";
+      const branchName = branch?.name || "";
+      return sendTransactionalEmail({
+        to,
+        subject: `Your kiosk PIN for ${branchName || organizationName}`,
+        html: staffKioskPinEmailTemplate({
+          staffName: user?.name || "",
+          organizationName,
+          branchName,
+          pin: code,
+        }),
+        previewUrl: code,
+      });
+    })
+    .catch(() => {});
+};
 
 const trimmedOrEmpty = (value) =>
   value == null ? "" : String(value).trim();
@@ -310,6 +342,7 @@ const insertStaffProfile = async ({
   employeeCode,
   contractedWeeklyHours,
   role,
+  allowDeviceCheckIn,
   session,
 }) => {
   let membershipRole = role;
@@ -344,6 +377,7 @@ const insertStaffProfile = async ({
         contractedWeeklyHours:
           contractedWeeklyHours == null ? 37.5 : Number(contractedWeeklyHours),
         qrToken: randomToken(),
+        allowDeviceCheckIn: Boolean(allowDeviceCheckIn),
         status: StaffProfileStatus.ACTIVE,
         ...(jobTitleId ? { jobTitleId } : {}),
         ...(reportsToStaffId ? { reportsToStaffId } : {}),
@@ -873,6 +907,7 @@ const staffLookups = [
       reportsToStaffId: { $ifNull: ["$reportsToStaffId", null] },
       supervisionIntervalMonths: { $ifNull: ["$supervisionIntervalMonths", null] },
       appraisalIntervalMonths: { $ifNull: ["$appraisalIntervalMonths", null] },
+      allowDeviceCheckIn: { $eq: ["$allowDeviceCheckIn", true] },
       emergencyContactName: { $ifNull: ["$emergencyContactName", ""] },
       emergencyContactPhone: { $ifNull: ["$emergencyContactPhone", ""] },
     },
@@ -908,6 +943,7 @@ const createStaffProfile = async ({
   locationLabel,
   pin,
   status,
+  allowDeviceCheckIn,
 }) => {
   if (!userId) throw new AppError("user_id_required", 400);
   if (!branchId) throw new AppError("branch_required_for_staff", 400);
@@ -975,6 +1011,7 @@ const createStaffProfile = async ({
       employeeCode: employment.employeeCode,
       contractedWeeklyHours,
       role: membership.role,
+      allowDeviceCheckIn: parseAllowDeviceCheckIn(allowDeviceCheckIn, false),
     });
 
     applyEmergencyContact(profile, {
@@ -994,6 +1031,14 @@ const createStaffProfile = async ({
     }
     if (profile.isModified()) {
       await profile.save();
+    }
+    if (pinHash) {
+      notifyStaffKioskPin({
+        userId,
+        organizationId,
+        branchId,
+        pin,
+      });
     }
 
     return getStaffProfile({
@@ -1231,6 +1276,7 @@ const updateStaffProfile = async ({
   supervisorStaffId,
   supervisionIntervalMonths,
   appraisalIntervalMonths,
+  allowDeviceCheckIn,
 }) => {
   const profile = await StaffProfile.findOne({
     _id: staffProfileId,
@@ -1313,6 +1359,12 @@ const updateStaffProfile = async ({
   if (bannerUrl !== undefined) profile.bannerUrl = bannerUrl;
   if (ward !== undefined) profile.ward = ward;
   if (locationLabel !== undefined) profile.locationLabel = locationLabel;
+  if (allowDeviceCheckIn !== undefined) {
+    profile.allowDeviceCheckIn = parseAllowDeviceCheckIn(
+      allowDeviceCheckIn,
+      false
+    );
+  }
 
   if (nfcTagId !== undefined) {
     const trimmed = nfcTagId == null ? "" : String(nfcTagId).trim();
@@ -1360,6 +1412,14 @@ const updateStaffProfile = async ({
 
   try {
     await profile.save();
+    if (pin) {
+      notifyStaffKioskPin({
+        userId: profile.userId,
+        organizationId,
+        branchId: profile.branchId,
+        pin,
+      });
+    }
     return getStaffProfile({ staffProfileId: profile._id, organizationId });
   } catch (error) {
     if (duplicateKey(error)) {

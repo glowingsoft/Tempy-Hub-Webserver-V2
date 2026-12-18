@@ -15,10 +15,17 @@ body { font-family: Arimo, Arial, sans-serif; font-size: 12pt; color: <%= colors
 .heading { font-size: 17pt; color: <%= colors.navy %>; margin-bottom: 11pt; }
 .photo { display: block; object-fit: cover; border-radius: 8pt; background: <%= colors.placeholder %>; }
 
-.header { background: <%= colors.navy %>; color: #fff; border-radius: 10pt; height: 120pt; padding: 28pt; }
-.header .home { font-size: 10pt; letter-spacing: 1.5pt; text-transform: uppercase; color: #c9d3e2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header { background: <%= colors.navy %>; color: <%= colors.headerText %>; border-radius: 10pt; min-height: 120pt; padding: 28pt; display: flex; gap: 20pt; align-items: center; justify-content: space-between; }
+.header .copy { min-width: 0; flex: 1; }
+.header .home { font-size: 10pt; letter-spacing: 1.5pt; text-transform: uppercase; color: <%= colors.headerMuted %>; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header .title { font-size: 30pt; line-height: 1.15; margin-top: 8pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.header .period { font-size: 11pt; color: #c9d3e2; margin-top: 8pt; }
+.header .period { font-size: 11pt; color: <%= colors.headerMuted %>; margin-top: 8pt; }
+.header .logo { width: 64pt; height: 64pt; padding: 6pt; flex: none; background: #fff; border-radius: 8pt; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.header .logo img { max-width: 100%; max-height: 100%; display: block; }
+.values { display: flex; gap: 16pt; justify-content: space-between; }
+.value { flex: 1; text-align: center; break-inside: avoid; }
+.value .mark { width: 48pt; height: 48pt; margin: 0 auto 8pt; border-radius: 50%; background: <%= colors.accent %>; color: <%= colors.headerText %>; font-weight: 700; font-size: 11pt; line-height: 48pt; text-transform: uppercase; object-fit: cover; display: block; }
+.value .label { font-size: 10pt; font-weight: 700; }
 
 .welcome { background: <%= colors.soft %>; border-radius: 8pt; padding: 20pt 24pt; }
 .welcome .text { white-space: pre-line; line-height: 1.4; }
@@ -58,9 +65,12 @@ body { font-family: Arimo, Arial, sans-serif; font-size: 12pt; color: <%= colors
 </head>
 <body>
 <div class="header">
-  <div class="home"><%= homeName %></div>
-  <div class="title serif"><%= title %></div>
-  <div class="period"><%= periodLabel %></div>
+  <div class="copy">
+    <div class="home"><%= homeName %></div>
+    <div class="title serif"><%= title %></div>
+    <div class="period"><%= periodLabel %></div>
+  </div>
+  <% if (logo) { %><div class="logo"><img src="<%= logo %>" alt=""></div><% } %>
 </div>
 
 <% if (welcome) { %>
@@ -118,6 +128,24 @@ body { font-family: Arimo, Arial, sans-serif; font-size: 12pt; color: <%= colors
     <% if (newcomers) { %><div class="newcomers"><b>A warm welcome to: </b><%= newcomers %></div><% } %>
   </div>
   <% } %>
+</div>
+<% } %>
+
+<% if (values.length) { %>
+<div class="section keep">
+  <div class="heading serif"><%= valuesHeading %></div>
+  <div class="values">
+    <% values.forEach((item) => { %>
+    <div class="value">
+      <% if (item.photo) { %>
+      <img class="mark" src="<%= item.photo %>" alt="">
+      <% } else { %>
+      <div class="mark"><%= item.title.slice(0, 1) %></div>
+      <% } %>
+      <div class="label"><%= item.title %></div>
+    </div>
+    <% }) %>
+  </div>
 </div>
 <% } %>
 

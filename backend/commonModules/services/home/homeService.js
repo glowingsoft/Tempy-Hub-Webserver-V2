@@ -37,13 +37,13 @@ const getStaffHome = async ({ userId, organizationId, userName }) => {
     organizationId,
     status: StaffProfileStatus.ACTIVE,
   })
-    .select("_id branchId")
+    .select("_id branchId allowDeviceCheckIn")
     .lean();
 
   if (!profile) throw new AppError("staff_profile_not_found", 403);
 
   const branch = profile.branchId
-    ? await Branch.findById(profile.branchId).select("timezone").lean()
+    ? await Branch.findById(profile.branchId).select("timezone settings").lean()
     : null;
   const tz = branch?.timezone || DEFAULT_TZ;
   const now = moment.tz(tz);
@@ -79,7 +79,9 @@ const getStaffHome = async ({ userId, organizationId, userName }) => {
   const presence = today?.attendance?.presenceStatus;
   const clockInEligible =
     presence !== PresenceStatus.ON_SITE &&
-    presence !== PresenceStatus.ON_BREAK;
+    presence !== PresenceStatus.ON_BREAK &&
+    Boolean(branch?.settings?.allowPhoneCheckIn) &&
+    Boolean(profile.allowDeviceCheckIn);
 
   return {
     greeting: greetingForHour(now.hour()),

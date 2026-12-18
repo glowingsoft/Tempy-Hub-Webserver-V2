@@ -25,16 +25,13 @@ const getClient = () =>
 
 const requireBucket = () => {
   const bucket = getBucket();
-  console.log("bucket", bucket);
   if (!bucket) throw new Error("AWS S3 bucket is not configured");
   return bucket;
 };
 
 const uploadFiles = async (files) => {
   const bucket = requireBucket();
-  console.log("bucket", bucket);
   const client = getClient();
-  console.log("client", client);
 
   return Promise.all(
     files.map(async (file) => {

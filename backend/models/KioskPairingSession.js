@@ -34,6 +34,11 @@ const kioskPairingSessionSchema = new mongoose.Schema(
       ref: "Invitation",
       default: null,
     },
+    familyVisitId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "FamilyVisit",
+      default: null,
+    },
     scanToken: { type: String, required: true },
     status: {
       type: String,
@@ -49,10 +54,12 @@ const kioskPairingSessionSchema = new mongoose.Schema(
 kioskPairingSessionSchema.pre("validate", function (next) {
   const hasStaff = Boolean(this.staffId);
   const hasContractor = Boolean(this.externalPersonId);
-  if (hasStaff === hasContractor) {
+  const hasFamily = Boolean(this.familyVisitId);
+  const subjects = [hasStaff, hasContractor, hasFamily].filter(Boolean).length;
+  if (subjects !== 1) {
     return next(new Error("pairing_subject_required"));
   }
-  if (hasContractor && !this.invitationId) {
+  if ((hasContractor || hasFamily) && !this.invitationId) {
     return next(new Error("pairing_invitation_required"));
   }
   next();

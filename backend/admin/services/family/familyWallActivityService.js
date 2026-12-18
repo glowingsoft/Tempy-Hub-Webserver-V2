@@ -225,7 +225,13 @@ const getAttention = async ({ organizationId, branchId }) => {
       },
     ]),
     FamilyPostReport.aggregate([
-      { $match: { ...scope, status: FamilyPostReportStatus.OPEN } },
+      {
+        $match: {
+          ...scope,
+          status: FamilyPostReportStatus.OPEN,
+          postId: { $type: "objectId" },
+        },
+      },
       {
         $group: {
           _id: "$postId",

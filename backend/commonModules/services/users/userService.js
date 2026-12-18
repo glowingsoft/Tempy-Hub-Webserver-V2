@@ -219,6 +219,7 @@ const staffCardFromRow = (
   { branch, jobTitle, departments, organization, reportsTo, supervisor },
 ) => ({
   ...profile,
+  allowDeviceCheckIn: Boolean(profile.allowDeviceCheckIn),
   emergencyContactName: profile.emergencyContactName || "",
   emergencyContactPhone: profile.emergencyContactPhone || "",
   photoUrl: getFullImageUrl(profile.photoUrl),

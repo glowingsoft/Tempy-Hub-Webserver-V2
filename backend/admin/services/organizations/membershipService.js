@@ -42,6 +42,7 @@ const {
   STAFF_PROFILE_ROLES,
   assertRoleMayHaveStaffProfile,
   roleRequiresJobTitle,
+  resolveAllowDeviceCheckIn,
 } = require("@adminServices/staff/staffAccess");
 
 const toObjectId = (value) => new mongoose.Types.ObjectId(String(value));
@@ -782,6 +783,7 @@ const inviteMember = async ({
   startDate,
   employeeCode,
   isBranchManager = false,
+  allowDeviceCheckIn,
 }) => {
   const organization = await Organization.findById(organizationId)
     .select("name moduleAccess")
@@ -888,6 +890,11 @@ const inviteMember = async ({
       reportsToStaffId: employment?.reportsToStaffId || null,
       startDate: employment?.startDate || null,
       employeeCode: employment?.employeeCode || null,
+      allowDeviceCheckIn: resolveAllowDeviceCheckIn(
+        allowDeviceCheckIn,
+        standing,
+        false
+      ),
       isBranchManager: Boolean(isBranchManager),
       tokenHash: await bcrypt.hash(token, 10),
       expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
@@ -1060,6 +1067,7 @@ const updateInvitation = async ({
   startDate,
   employeeCode,
   isBranchManager,
+  allowDeviceCheckIn,
 }) => {
   const invitation = await StaffInvitation.findOne({
     _id: invitationId,
@@ -1080,6 +1088,7 @@ const updateInvitation = async ({
   const hasStartDate = startDate !== undefined;
   const hasEmployeeCode = employeeCode !== undefined;
   const hasBranchManager = isBranchManager !== undefined;
+  const hasAllowDeviceCheckIn = allowDeviceCheckIn !== undefined;
 
   if (
     !hasName &&
@@ -1091,7 +1100,8 @@ const updateInvitation = async ({
     !hasReportsTo &&
     !hasStartDate &&
     !hasEmployeeCode &&
-    !hasBranchManager
+    !hasBranchManager &&
+    !hasAllowDeviceCheckIn
   ) {
     throw new AppError("nothing_to_update", 400);
   }
@@ -1197,6 +1207,13 @@ const updateInvitation = async ({
     invitation.permissions = permissions || [];
   }
   if (hasBranchManager) invitation.isBranchManager = Boolean(isBranchManager);
+  if (hasAllowDeviceCheckIn) {
+    invitation.allowDeviceCheckIn = resolveAllowDeviceCheckIn(
+      allowDeviceCheckIn,
+      standing,
+      invitation.allowDeviceCheckIn
+    );
+  }
 
   try {
     await invitation.save();
@@ -1429,6 +1446,7 @@ const provisionStaffProfileFromInvitation = async ({ invitation, userId }) => {
     startDate: invitation.startDate || new Date(),
     employeeCode: invitation.employeeCode,
     role: invitation.role,
+    allowDeviceCheckIn: Boolean(invitation.allowDeviceCheckIn),
   });
 };
 

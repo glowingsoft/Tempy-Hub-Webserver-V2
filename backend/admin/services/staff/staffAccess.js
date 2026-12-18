@@ -65,6 +65,26 @@ const actorStanding = async (actor, organizationId) => {
   return { role: best.role, branchId: best.branchId, rank: ROLE_RANK[best.role] };
 };
 
+const parseAllowDeviceCheckIn = (value, fallback = false) => {
+  if (value === undefined || value === null || value === "") return fallback;
+  if (value === true || value === "true" || value === "1") return true;
+  if (value === false || value === "false" || value === "0") return false;
+  throw new AppError("invalid_allow_device_check_in", 400);
+};
+
+/** Line managers may invite but cannot grant phone check-in. */
+const assertMayGrantDeviceCheckIn = (standing) => {
+  if (!MANAGER_ROLES.includes(standing.role)) {
+    throw new AppError("insufficient_role", 403);
+  }
+};
+
+const resolveAllowDeviceCheckIn = (value, standing, fallback = false) => {
+  const allowed = parseAllowDeviceCheckIn(value, fallback);
+  if (allowed) assertMayGrantDeviceCheckIn(standing);
+  return allowed;
+};
+
 const assertMayManageStaff = (standing, branchId) => {
   if (!MANAGER_ROLES.includes(standing.role)) {
     throw new AppError("insufficient_role", 403);
@@ -473,6 +493,9 @@ module.exports = {
   STAFF_PROFILE_ROLES,
   roleRequiresJobTitle,
   actorStanding,
+  parseAllowDeviceCheckIn,
+  resolveAllowDeviceCheckIn,
+  assertMayGrantDeviceCheckIn,
   assertMayManageStaff,
   assertMayConfigureOwnSite,
   assertMayAssignDocumentSignatures,

@@ -55,6 +55,11 @@ router.post(
   requirePermission(DOCUMENTS_VIEW),
   documentController.signDocument
 );
+router.post(
+  "/:documentId/acknowledge",
+  requirePermission(DOCUMENTS_VIEW),
+  documentController.acknowledgeDocument
+);
 router.get(
   "/:documentId",
   requirePermission(DOCUMENTS_VIEW),

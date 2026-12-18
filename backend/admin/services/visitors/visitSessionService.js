@@ -41,6 +41,7 @@ const VISIT_SESSION_STATUSES = Object.values(VisitSessionStatus);
 
 const VISITOR_AUTO_CHECKOUT_AFTER_VISIT_UNTIL_HOURS = 1;
 const VISITOR_AUTO_CHECKOUT_AFTER_CHECK_IN_HOURS = 10;
+const VISITOR_AWAITING_APPROVAL_HOURS = 12;
 const VISITOR_AUTO_CHECKOUT_BATCH = 200;
 
 const closeExpiredVisitSessions = async ({ branchId } = {}) => {
@@ -133,6 +134,47 @@ const closeExpiredVisitSessions = async ({ branchId } = {}) => {
           $set: {
             status: VisitSessionStatus.CHECKED_OUT,
             checkOutAt: session.dueAt,
+            autoClosed: true,
+          },
+        },
+      },
+    }))
+  );
+  return { scanned: sessions.length, closed: result.modifiedCount || 0 };
+};
+
+const closeExpiredAwaitingVisitSessions = async ({ branchId } = {}) => {
+  const cutoff = new Date(
+    Date.now() - VISITOR_AWAITING_APPROVAL_HOURS * 3600000
+  );
+  const match = {
+    status: VisitSessionStatus.AWAITING_APPROVAL,
+    checkOutAt: null,
+    $or: [
+      { arrivedAt: { $lte: cutoff } },
+      { arrivedAt: null, checkInAt: { $lte: cutoff } },
+    ],
+  };
+  if (branchId) match.branchId = toObjectId(branchId) || branchId;
+
+  const sessions = await VisitSession.find(match)
+    .select("_id")
+    .sort({ arrivedAt: 1, checkInAt: 1 })
+    .limit(VISITOR_AUTO_CHECKOUT_BATCH)
+    .lean();
+  if (!sessions.length) return { scanned: 0, closed: 0 };
+
+  const result = await VisitSession.bulkWrite(
+    sessions.map((session) => ({
+      updateOne: {
+        filter: {
+          _id: session._id,
+          status: VisitSessionStatus.AWAITING_APPROVAL,
+          checkOutAt: null,
+        },
+        update: {
+          $set: {
+            status: VisitSessionStatus.DENIED,
             autoClosed: true,
           },
         },
@@ -243,10 +285,49 @@ const parseMethod = (method) => {
   return value;
 };
 
-const assertNoOpenVisit = async ({ branchId, externalPersonId }) => {
+const escapeRegex = (value) =>
+  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const linkedPersonIdsAtBranch = async ({ branchId, person }) => {
+  const ids = [person._id];
+  const email = String(person.email || "").trim().toLowerCase();
+  const name = String(person.name || "").trim();
+  const or = [];
+  if (email) or.push({ email });
+  if (person.userId) or.push({ userId: person.userId });
+  if (name) {
+    or.push({
+      name: { $regex: `^${escapeRegex(name)}$`, $options: "i" },
+      $or: [{ email: "" }, { email: { $exists: false } }],
+    });
+  }
+  if (!or.length) return ids;
+
+  const others = await ExternalPerson.find({
+    branchId,
+    _id: { $ne: person._id },
+    $or: or,
+  }).select("_id");
+  return ids.concat(others.map((row) => row._id));
+};
+
+const assertNoOpenVisit = async ({ branchId, externalPersonId, person }) => {
+  let profile = person;
+  if (!profile) {
+    profile = await ExternalPerson.findOne({
+      _id: externalPersonId,
+      branchId,
+    })
+      .select("email name userId")
+      .lean();
+  }
+  const personIds = profile
+    ? await linkedPersonIdsAtBranch({ branchId, person: profile })
+    : [externalPersonId];
+
   const open = await VisitSession.exists({
     branchId,
-    externalPersonId,
+    externalPersonId: { $in: personIds },
     status: {
       $in: [VisitSessionStatus.ON_SITE, VisitSessionStatus.AWAITING_APPROVAL],
     },
@@ -292,7 +373,7 @@ const createVisitSession = async ({
   }).lean();
   if (!person) throw new AppError("external_person_not_found", 404);
 
-  await assertNoOpenVisit({ branchId, externalPersonId });
+  await assertNoOpenVisit({ branchId, externalPersonId, person });
 
   if (hostStaffId) {
     const host = await StaffProfile.exists({
@@ -908,6 +989,7 @@ const visitorCheckInsReport = async ({
 module.exports = {
   parseMethod,
   createVisitSession,
+  assertNoOpenVisit,
   assertVisitedResident,
   checkIn,
   registerAndCheckIn,
@@ -920,4 +1002,5 @@ module.exports = {
   getVisitAnalytics,
   visitorCheckInsReport,
   closeExpiredVisitSessions,
+  closeExpiredAwaitingVisitSessions,
 };

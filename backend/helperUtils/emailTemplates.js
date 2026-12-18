@@ -202,6 +202,20 @@ const visitorAccountInvitationEmailTemplate = ({
   });
 };
 
+const staffKioskPinEmailTemplate = ({
+  staffName,
+  organizationName,
+  branchName,
+  pin,
+}) =>
+  invitationEmailTemplate({
+    headline: `${APP_NAME} kiosk PIN`,
+    inviteeName: staffName,
+    bodyHtml: `${paragraph(`Your kiosk PIN for ${atPlace(organizationName, branchName)} has been set.`)}
+          ${paragraph("Use this PIN at the reception kiosk to clock in and out:")}`,
+    code: pin,
+  });
+
 const siteEmergencyPinEmailTemplate = ({
   managerName,
   organizationName,
@@ -257,5 +271,6 @@ module.exports = {
   visitorInvitationEmailTemplate,
   visitorAccountInvitationEmailTemplate,
   siteEmergencyPinEmailTemplate,
+  staffKioskPinEmailTemplate,
   siteActivationCodeEmailTemplate,
 };

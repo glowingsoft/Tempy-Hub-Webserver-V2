@@ -62,6 +62,12 @@ router.put("/posts/:id", requirePermission(FAMILY_MANAGE), familyStaffController
 router.delete("/posts/:id", requirePermission(FAMILY_MANAGE), familyStaffController.removePost);
 router.put("/posts/:id/reports", requirePermission(FAMILY_MANAGE), familyStaffController.updatePostReports);
 
+router.put(
+  "/family-brand",
+  requirePermission(FAMILY_MANAGE),
+  familyStaffController.updateFamilyBrand,
+);
+
 router.post("/newsletters", requirePermission(FAMILY_MANAGE), familyStaffController.createNewsletter);
 router.put("/newsletters/:id", requirePermission(FAMILY_MANAGE), familyStaffController.updateNewsletter);
 router.post("/gazette-issues", gazetteLimiter, requirePermission(FAMILY_MANAGE), familyStaffController.generateGazettes);

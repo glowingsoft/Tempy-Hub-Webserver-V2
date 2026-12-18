@@ -115,6 +115,7 @@ const loadHomeStaff = async ({ userId, organizationId }) => {
         branchId: 1,
         jobTitleId: 1,
         contractedWeeklyHours: 1,
+        allowDeviceCheckIn: 1,
         departmentName: {
           $ifNull: [{ $arrayElemAt: ["$_departments.name", 0] }, ""],
         },
@@ -138,6 +139,7 @@ const loadHomeStaff = async ({ userId, organizationId }) => {
     jobTitle: jobTitle?.name || "",
     departmentName: staff.departmentName || "",
     contractedWeeklyHours: Number(staff.contractedWeeklyHours) || 0,
+    allowDeviceCheckIn: Boolean(staff.allowDeviceCheckIn),
   };
 };
 
@@ -334,6 +336,7 @@ const todayCard = ({
   branchSettings,
   timezone,
   now,
+  phoneCheckInAllowed,
 }) => {
   const shift = activeShift || null;
   const presence = attendance?.presenceStatus || null;
@@ -356,7 +359,13 @@ const todayCard = ({
     startsInMinutes,
     clockInEligible,
     presenceStatus: presence,
-    primaryAction: todayAction(presence, true, attendance, clockInEligible),
+    primaryAction: todayAction(
+      presence,
+      true,
+      attendance,
+      clockInEligible,
+      phoneCheckInAllowed
+    ),
     shifts: shifts.map((row) => slimShift(row, shift?._id)),
     activeShift: {
       shift: shift ? slimShift(shift, shift._id) : null,
@@ -366,7 +375,13 @@ const todayCard = ({
   };
 };
 
-const todayAction = (presence, checkInVisible, attendance, clockInEligible) => {
+const todayAction = (
+  presence,
+  checkInVisible,
+  attendance,
+  clockInEligible,
+  phoneCheckInAllowed = true
+) => {
   if (!checkInVisible) return null;
   if (presence === PresenceStatus.ON_BREAK) return "endBreak";
   if (presence === PresenceStatus.ON_SITE) {
@@ -376,6 +391,7 @@ const todayAction = (presence, checkInVisible, attendance, clockInEligible) => {
     return hasCompletedBreak ? "clockOut" : "startBreak";
   }
   if (presence === PresenceStatus.ON_LEAVE) return null;
+  if (!phoneCheckInAllowed) return null;
   if (clockInEligible) return "clockIn";
   if (!presence) return "clockIn";
   return null;
@@ -468,6 +484,9 @@ const getStaffAppDashboard = async ({ actor, organizationId, now = new Date() })
   );
 
   const checkInVisible = Boolean(visibility.cards?.checkIn);
+  const phoneCheckInAllowed =
+    Boolean(staff.branchSettings?.allowPhoneCheckIn) &&
+    Boolean(staff.allowDeviceCheckIn);
   const todayShaped = todayCard({
     shifts: todayShifts,
     activeShift,
@@ -477,12 +496,14 @@ const getStaffAppDashboard = async ({ actor, organizationId, now = new Date() })
     branchSettings: staff.branchSettings,
     timezone: staff.timezone,
     now,
+    phoneCheckInAllowed,
   });
   todayShaped.primaryAction = todayAction(
     todayShaped.presenceStatus,
     checkInVisible,
     attendance,
-    todayShaped.clockInEligible
+    todayShaped.clockInEligible,
+    phoneCheckInAllowed
   );
 
   return {

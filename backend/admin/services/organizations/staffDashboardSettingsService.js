@@ -102,7 +102,7 @@ const getStaffDashboardSettingsForStaff = async ({
     organizationId,
     status: StaffProfileStatus.ACTIVE,
   })
-    .select("_id branchId")
+    .select("_id branchId allowDeviceCheckIn")
     .lean();
   if (!profile) throw new AppError("staff_profile_not_found", 403);
 
@@ -123,7 +123,10 @@ const getStaffDashboardSettingsForStaff = async ({
   const enableLeaveRequests = branch?.settings?.enableLeaveRequests !== false;
 
   const checkInEligible =
-    configured.checkIn && attendanceOn && allowPhoneCheckIn;
+    configured.checkIn &&
+    attendanceOn &&
+    allowPhoneCheckIn &&
+    Boolean(profile.allowDeviceCheckIn);
 
   const cards = {
     [StaffDashboardCard.CHECK_IN]: true,

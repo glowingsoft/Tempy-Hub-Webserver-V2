@@ -1,10 +1,14 @@
 const moment = require("moment-timezone");
 const { FamilyVisit } = require("@models/FamilyVisit");
+const { Invitation } = require("@models/Invitation");
+const { VisitSession } = require("@models/VisitSession");
 const { Resident } = require("@models/Resident");
 const {
   FamilyVisitStatus,
   FamilyVisitSource,
   FamilyVisitReply,
+  InvitationStatus,
+  VisitSessionStatus,
 } = require("@models/domainEnums");
 const { facetCount } = require("@utils/paginate");
 const { generateMeta } = require("@utils/responseUtil");
@@ -30,6 +34,7 @@ const {
   notifyVisitReply,
   notifyVisitCancelledByFamily,
 } = require("./familyVisitNotifications");
+const kioskService = require("@adminServices/kiosk/kioskService");
 
 const VisitTab = { UPCOMING: "upcoming", PAST: "past" };
 const VisitAction = {
@@ -141,7 +146,92 @@ const itemStage = {
         { $eq: ["$isPast", false] },
       ],
     },
+    invitationId: { $ifNull: ["$myReply.invitationId", "$invitationId"] },
   },
+};
+
+const isVisitDay = ({ startAt, now, timezone }) =>
+  moment.tz(startAt, timezone).format(DATE) ===
+  moment.tz(now, timezone).format(DATE);
+
+const loadPresence = async (invitationIds) => {
+  const ids = [
+    ...new Set(invitationIds.filter(Boolean).map(String)),
+  ].map(toObjectId);
+  const presence = new Map();
+  if (!ids.length) return presence;
+
+  const [invites, sessions] = await Promise.all([
+    Invitation.aggregate([
+      { $match: { _id: { $in: ids } } },
+      { $project: { status: 1 } },
+    ]),
+    VisitSession.aggregate([
+      { $match: { invitationId: { $in: ids } } },
+      { $project: { invitationId: 1, status: 1, checkInAt: 1, checkOutAt: 1 } },
+    ]),
+  ]);
+
+  const byInvite = new Map();
+  sessions.forEach((row) => {
+    const id = String(row.invitationId);
+    const prev = byInvite.get(id) || {
+      used: false,
+      onSite: false,
+      checkedInAt: null,
+    };
+    const onSite =
+      row.status === VisitSessionStatus.ON_SITE && !row.checkOutAt;
+    byInvite.set(id, {
+      used: true,
+      onSite: prev.onSite || onSite,
+      checkedInAt: prev.checkedInAt || row.checkInAt || null,
+    });
+  });
+  invites.forEach((row) => {
+    const id = String(row._id);
+    const fromSession = byInvite.get(id);
+    presence.set(id, {
+      used:
+        row.status === InvitationStatus.CHECKED_IN || Boolean(fromSession),
+      onSite: Boolean(fromSession?.onSite),
+      checkedInAt: fromSession?.checkedInAt || null,
+    });
+  });
+  byInvite.forEach((state, id) => {
+    if (!presence.has(id)) presence.set(id, state);
+  });
+  return presence;
+};
+
+/** Pass can show before the day; check-in only on the visit's local calendar day, once. */
+const withCheckIn = (item, { now, timezone, presence }) => {
+  if (!item) return item;
+  const { invitationId, ...rest } = item;
+  const state = (invitationId && presence?.get(String(invitationId))) || {
+    used: false,
+    onSite: false,
+    checkedInAt: null,
+  };
+  return {
+    ...rest,
+    onSite: Boolean(state.onSite),
+    alreadyCheckedIn: Boolean(state.used),
+    checkedInAt: state.checkedInAt,
+    canCheckIn: Boolean(
+      rest.hasPass &&
+        !state.used &&
+        isVisitDay({ startAt: rest.startAt, now, timezone }),
+    ),
+  };
+};
+
+const decorateItems = async (items, ctx) => {
+  const list = items.filter(Boolean);
+  const presence = await loadPresence(list.map((item) => item.invitationId));
+  return items.map((item) =>
+    item ? withCheckIn(item, { ...ctx, presence }) : item,
+  );
 };
 
 const findItem = async ({ link, userId, visitId, now }) => {
@@ -200,7 +290,10 @@ const listVisits = async ({
   ]);
 
   return {
-    data: result.data,
+    data: await decorateItems(result.data, {
+      now,
+      timezone: rules.timezone,
+    }),
     meta: {
       ...generateMeta(page, limit, facetCount(result.total)),
       counts: {
@@ -231,7 +324,14 @@ const getNextVisit = async ({ link, userId, now = new Date() }) => {
       itemStage,
     ]),
   ]);
-  return { visit: visit || null, visiting: visitingNotice(rules) };
+  const [decorated] = await decorateItems(visit ? [visit] : [], {
+    now,
+    timezone: rules.timezone,
+  });
+  return {
+    visit: decorated || null,
+    visiting: visitingNotice(rules),
+  };
 };
 
 /** Book A Visit: the days and start times the site offers. */
@@ -510,6 +610,54 @@ const updateVisit = async ({
   return requireItem({ link, userId: user._id, visitId, now });
 };
 
+const invitationIdOf = ({ visit, userId }) => {
+  if (visit.source === FamilyVisitSource.FAMILY) return visit.invitationId;
+  const reply = (visit.replies || []).find(
+    (entry) => String(entry.userId) === String(userId),
+  );
+  return reply?.invitationId || null;
+};
+
+/**
+ * Phone scanned the kiosk QR. Check-in waits until the kiosk confirms the pairing.
+ */
+const scanAtKiosk = async ({
+  links,
+  user,
+  visitId,
+  scanToken,
+  now = new Date(),
+}) => {
+  if (!scanToken || typeof scanToken !== "string" || !scanToken.trim()) {
+    throw new AppError("kiosk_scan_token_invalid", 400);
+  }
+
+  const link = await linkOfVisit({ links, visitId });
+  const [item, rules, visit] = await Promise.all([
+    requireItem({ link, userId: user._id, visitId, now }),
+    loadRules(link.branchId),
+    FamilyVisit.findById(visitId).lean(),
+  ]);
+  const [row] = await decorateItems([item], {
+    now,
+    timezone: rules.timezone,
+  });
+  if (!row.hasPass) throw new AppError("visit_pass_unavailable", 409);
+  if (row.alreadyCheckedIn)
+    throw new AppError("visit_already_checked_in", 409);
+  if (!row.canCheckIn) throw new AppError("visit_check_in_not_today", 409);
+
+  const invitationId = invitationIdOf({ visit, userId: user._id });
+  if (!invitationId) throw new AppError("visit_pass_unavailable", 409);
+
+  return kioskService.scanFamilyFromPhone({
+    scanToken: scanToken.trim(),
+    visit,
+    invitationId,
+    visitorName: user.name,
+  });
+};
+
 module.exports = {
   VisitTab,
   VisitAction,
@@ -519,4 +667,5 @@ module.exports = {
   getOptions,
   requestVisit,
   updateVisit,
+  scanAtKiosk,
 };

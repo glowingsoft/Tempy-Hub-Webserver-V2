@@ -11,6 +11,7 @@ const { visibleToLink, visibleToAny } = require("@utils/familyPostVisibility");
 const { paginateWithFacet } = require("@utils/paginate");
 const { AppError } = require("@services/_errors/AppError");
 const { toObjectId, isValidObjectId, joinOne } = require("./familyPipeline");
+const { toPublicImageUrl } = require("@utils/imageHelper");
 const {
   reactionStats,
   pinnedByMe,
@@ -18,6 +19,11 @@ const {
   postIdsReportedBy,
   notReportedByMe,
 } = require("./familyWallPipeline");
+
+const withAuthorPhoto = (row) => ({
+  ...row,
+  authorPhotoUrl: toPublicImageUrl(row.authorPhotoUrl),
+});
 
 const MAX_SEEN_BATCH = 50;
 const MAX_REPORT_REASON = 500;
@@ -88,12 +94,14 @@ const wallPostStages = ({ userId, linkedResidentIds }) => [
       postId: "$_id",
       branchId: 1,
       homeName: { $ifNull: ["$branch.name", ""] },
+      authorId: 1,
       authorName: { $ifNull: ["$author.name", ""] },
       authorPhotoUrl: { $ifNull: ["$author.profileIcon", ""] },
       title: 1,
       message: 1,
       photos: 1,
       taggedResidents: 1,
+      isTagged: { $gt: [{ $size: "$taggedResidents" }, 0] },
       audience: { $ifNull: ["$audience", "branch"] },
       isPinned: 1,
       isPinnedByMe: 1,
@@ -106,7 +114,7 @@ const wallPostStages = ({ userId, linkedResidentIds }) => [
 
 const listWall = async ({ link, userId, links, page, limit, skip }) => {
   const hiddenIds = await postIdsReportedBy(userId);
-  return paginateWithFacet({
+  const result = await paginateWithFacet({
     model: FamilyPost,
     match: { ...visibleToLink(link), ...notReportedByMe(hiddenIds) },
     page,
@@ -118,6 +126,7 @@ const listWall = async ({ link, userId, links, page, limit, skip }) => {
       linkedResidentIds: links.map((l) => l.residentId),
     }),
   });
+  return { ...result, data: (result.data || []).map(withAuthorPhoto) };
 };
 
 const reactionSummary = async ({ postId, userId }) => {
@@ -152,13 +161,16 @@ const assertPostVisible = async ({ postId, links }) => {
 };
 
 const listPinned = async ({ userId, links, page, limit, skip }) => {
-  const pins = await FamilyPostPin.find({ userId: toObjectId(userId) })
+  const pins = await FamilyPostPin.find({
+    userId: toObjectId(userId),
+    postId: { $type: "objectId" },
+  })
     .sort({ createdAt: -1 })
     .limit(MAX_MY_PINS)
     .select("postId")
     .lean();
 
-  return paginateWithFacet({
+  const result = await paginateWithFacet({
     model: FamilyPost,
     match: {
       ...visibleToAny(links),
@@ -173,6 +185,7 @@ const listPinned = async ({ userId, links, page, limit, skip }) => {
       linkedResidentIds: links.map((l) => l.residentId),
     }),
   });
+  return { ...result, data: (result.data || []).map(withAuthorPhoto) };
 };
 
 const setPinned = async ({ userId, links, postId, pinned }) => {

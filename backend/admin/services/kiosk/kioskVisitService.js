@@ -4,7 +4,7 @@ const { VisitSession } = require("@models/VisitSession");
 const { Document } = require("@models/Document");
 const { DocumentSignature } = require("@models/DocumentSignature");
 const { Invitation } = require("@models/Invitation");
-const { paginateWithFacet } = require("@utils/paginate");
+const { paginateWithFacet, facetCount } = require("@utils/paginate");
 const { generateMeta } = require("@utils/responseUtil");
 const { AppError } = require("@services/_errors/AppError");
 const {
@@ -109,6 +109,18 @@ const shapeVisit = async ({ session, person, kiosk, invitation }) => {
   };
 };
 
+const RECURRING_VISIT_STATUSES = [
+  VisitSessionStatus.ON_SITE,
+  VisitSessionStatus.CHECKED_OUT,
+];
+
+const hasCompletedVisit = async ({ branchId, externalPersonId }) =>
+  VisitSession.exists({
+    branchId,
+    externalPersonId,
+    status: { $in: RECURRING_VISIT_STATUSES },
+  });
+
 const searchVisitPeople = async ({
   branchId,
   keyword,
@@ -121,29 +133,61 @@ const searchVisitPeople = async ({
     throw new AppError("kiosk_branch_search_term_too_short", 400);
   }
 
-  return paginateWithFacet({
-    model: ExternalPerson,
-    match: {
-      branchId,
-      name: { $regex: escapeRegex(term), $options: "i" },
-    },
-    page,
-    limit,
-    skip,
-    sort: { name: 1 },
-    extraDataStages: [
-      {
-        $project: {
-          name: 1,
-          type: 1,
-          photoUrl: 1,
-          email: 1,
-          phone: 1,
-          categoryId: 1,
-        },
+  const [result] = await ExternalPerson.aggregate([
+    {
+      $match: {
+        branchId,
+        name: { $regex: escapeRegex(term), $options: "i" },
       },
-    ],
-  });
+    },
+    {
+      $lookup: {
+        from: VisitSession.collection.name,
+        let: { personId: "$_id" },
+        pipeline: [
+          {
+            $match: {
+              $expr: {
+                $and: [
+                  { $eq: ["$externalPersonId", "$$personId"] },
+                  { $in: ["$status", RECURRING_VISIT_STATUSES] },
+                ],
+              },
+            },
+          },
+          { $limit: 1 },
+          { $project: { _id: 1 } },
+        ],
+        as: "_visit",
+      },
+    },
+    { $match: { "_visit.0": { $exists: true } } },
+    {
+      $facet: {
+        data: [
+          { $sort: { name: 1 } },
+          { $skip: skip },
+          { $limit: limit },
+          {
+            $project: {
+              name: 1,
+              type: 1,
+              photoUrl: 1,
+              email: 1,
+              phone: 1,
+              categoryId: 1,
+            },
+          },
+        ],
+        totalCount: [{ $count: "count" }],
+      },
+    },
+  ]);
+
+  return {
+    data: result?.data || [],
+    meta: generateMeta(page, limit, facetCount(result?.totalCount)),
+  };
 };
 
 const listVisitPolicies = async ({ organizationId, branchId, personType }) => {
@@ -391,6 +435,35 @@ const confirmContractorQrCheckIn = async ({
   return shapeVisit({ session, person, kiosk, invitation });
 };
 
+const confirmFamilyQrCheckIn = async ({
+  organizationId,
+  branchId,
+  kioskId,
+  invitationId,
+  photoUrl,
+}) => {
+  const invitation = await Invitation.findOne({
+    _id: invitationId,
+    branchId,
+    status: { $in: visitorInvitationService.OPEN_INVITE_STATUSES },
+  });
+  if (!invitation) throw new AppError("invite_code_invalid", 400);
+  if (invitation.visitingUntil && invitation.visitingUntil.getTime() < Date.now()) {
+    invitation.status = InvitationStatus.EXPIRED;
+    await invitation.save();
+    throw new AppError("invitation_expired", 400);
+  }
+
+  const kiosk = await Kiosk.findById(kioskId).select("locationLabel").lean();
+  return checkInByInvitation({
+    organizationId,
+    branchId,
+    kiosk: { _id: kioskId, locationLabel: kiosk?.locationLabel },
+    inviteCode: invitation.inviteCode,
+    photoUrl,
+  });
+};
+
 const checkInWalkIn = async ({
   organizationId,
   branchId,
@@ -422,6 +495,10 @@ const checkInWalkIn = async ({
       branchId,
     }).lean();
     if (!person) throw new AppError("external_person_not_found", 404);
+    firstVisit = !(await hasCompletedVisit({
+      branchId,
+      externalPersonId: person._id,
+    }));
   } else {
     const resolved = await resolveExternalPersonAtBranch({
       branchId,
@@ -647,6 +724,7 @@ module.exports = {
   resendInvite,
   checkInAtKiosk,
   confirmContractorQrCheckIn,
+  confirmFamilyQrCheckIn,
   checkOutAtKiosk,
   listOnSiteVisits,
 };

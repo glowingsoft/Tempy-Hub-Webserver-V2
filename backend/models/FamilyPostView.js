@@ -1,15 +1,20 @@
 const mongoose = require("mongoose");
 
 /**
- * Someone saw a wall post. One row per person per post. `residentIds` are the families they
- * belong to at that site, so "seen by 31 of 42 families" can count families, not people.
+ * Someone saw a wall post or family upload. One row per person per item.
+ * `residentIds` are the families they belong to at that site.
  */
 const familyPostViewSchema = new mongoose.Schema(
   {
     postId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "FamilyPost",
-      required: true,
+      default: null,
+    },
+    uploadId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "FamilyUpload",
+      default: null,
     },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -31,10 +36,21 @@ const familyPostViewSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-familyPostViewSchema.index({ postId: 1, userId: 1 }, { unique: true });
+familyPostViewSchema.index(
+  { postId: 1, userId: 1 },
+  { unique: true, partialFilterExpression: { postId: { $type: "objectId" } } },
+);
+familyPostViewSchema.index(
+  { uploadId: 1, userId: 1 },
+  { unique: true, partialFilterExpression: { uploadId: { $type: "objectId" } } },
+);
+
+const { dropLegacyUniqueIfUnpartial } = require("./dropLegacyUniqueIndex");
 
 const FamilyPostView =
   mongoose.models.FamilyPostView ||
   mongoose.model("FamilyPostView", familyPostViewSchema);
+
+dropLegacyUniqueIfUnpartial(FamilyPostView, "postId_1_userId_1");
 
 module.exports = { FamilyPostView };

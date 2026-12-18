@@ -5,6 +5,7 @@ const {
   photoUris,
   renderTemplate,
 } = require("./familyPdfKit");
+const { pdfColors } = require("./familyBrandService");
 const { htmlToPdf } = require("./familyPdfRenderer");
 
 const sans = (value) => showable("Sans", value);
@@ -85,6 +86,15 @@ const viewOf = ({ newsletter, organizationName, images, timezone }) => {
         .filter(Boolean)
         .map(sans),
     },
+    logo: images.get("logo") || null,
+    valuesHeading: sans(newsletter.brand?.heading || "Our values"),
+    values:
+      on.values !== false && newsletter.brand?.items?.length
+        ? newsletter.brand.items.map((item, index) => ({
+            photo: images.get(`value-${index}`) || null,
+            title: sans(item.title),
+          }))
+        : [],
   };
 };
 
@@ -100,10 +110,10 @@ const renderNewsletterPdf = async ({
   timezone = "Europe/London",
 }) => {
   const images = await photoUris(photos);
-  const html = renderTemplate(
-    "newsletter",
-    viewOf({ newsletter, organizationName, images, timezone }),
-  );
+  const html = renderTemplate("newsletter", {
+    ...viewOf({ newsletter, organizationName, images, timezone }),
+    colors: pdfColors(newsletter.brand),
+  });
   return (await htmlToPdf(html)).buffer;
 };
 

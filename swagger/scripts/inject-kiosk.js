@@ -188,6 +188,32 @@ spec.paths["/app/kiosk/me"] = {
     responses: { 200: ok, 401: { description: "Unauthorized" }, 403: { description: "Forbidden" } },
   },
 };
+spec.paths["/app/kiosk/admin-pin/verify"] = {
+  post: {
+    tags: tag,
+    summary: "Verify kiosk admin PIN without issuing a new device token",
+    parameters: [kioskToken],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            required: ["adminPin"],
+            properties: {
+              adminPin: { type: "string", description: "4–8 digit kiosk admin PIN" },
+            },
+          },
+        },
+      },
+    },
+    responses: {
+      200: ok,
+      400: { description: "Invalid PIN format" },
+      401: { description: "Incorrect PIN or missing kiosk token" },
+    },
+  },
+};
 
 spec.paths["/app/kiosk/qr"] = {
   get: {

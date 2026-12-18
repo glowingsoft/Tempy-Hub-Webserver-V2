@@ -10,6 +10,7 @@ const familyModerationService = require("@adminServices/family/familyModerationS
 const familyPostService = require("@adminServices/family/familyPostService");
 const familyWallActivityService = require("@adminServices/family/familyWallActivityService");
 const familyNewsletterService = require("@adminServices/family/familyNewsletterService");
+const familyBrandService = require("@adminServices/family/familyBrandService");
 const familyGazetteAdminService = require("@adminServices/family/familyGazetteAdminService");
 const familyOverviewService = require("@adminServices/family/familyOverviewService");
 const familyUploadService = require("@appServices/family/familyUploadService");
@@ -422,6 +423,32 @@ const removePost = respond(
   { translationKey: "post_removed" },
 );
 
+const getFamilyBrand = respond((req) =>
+  familyBrandService.getBrand({
+    actor: req.user,
+    organizationId: req.orgId,
+    branchId: branchFilter(req),
+  }),
+);
+
+const updateFamilyBrand = respond(
+  (req) =>
+    familyBrandService.upsertBrand({
+      actor: req.user,
+      organizationId: req.orgId,
+      branchId: req.body.branchId,
+      logo: req.body.logo,
+      heading: req.body.heading,
+      items: req.body.items,
+      colors: req.body.colors,
+      primary: req.body.primary,
+      accent: req.body.accent,
+      headerText: req.body.headerText,
+      removeLogo: req.body.removeLogo,
+    }),
+  { translationKey: "family_brand_updated" },
+);
+
 const listNewsletters = respond(
   (req) => {
     const { page, limit, skip } = parsePaginationParams(req);
@@ -655,6 +682,8 @@ module.exports = {
   updateUpload,
   listPosts,
   updatePostReports,
+  getFamilyBrand,
+  updateFamilyBrand,
   listNewsletters,
   getNewsletter,
   createNewsletter,

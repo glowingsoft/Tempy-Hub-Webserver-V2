@@ -65,6 +65,8 @@ const staffInvitationSchema = new mongoose.Schema(
     },
     startDate: { type: Date, default: null },
     employeeCode: { type: String, trim: true, default: null },
+    /** Copied onto StaffProfile on accept. Default kiosk-only. */
+    allowDeviceCheckIn: { type: Boolean, default: false },
     /** When true, accepting this invite sets Branch.managerUserId for branchId. */
     isBranchManager: { type: Boolean, default: false },
     /**

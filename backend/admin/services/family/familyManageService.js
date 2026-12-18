@@ -28,6 +28,7 @@ const { getGazetteRules } = require("./familySettingsService");
 const { cardOfSite, sitesOf } = require("./familyGazetteCard");
 const { getAttention } = require("./familyWallActivityService");
 const { publishedPostsOfSite } = require("./familyPostFilters");
+const { roomSortStages } = require("@utils/residentRoomSort");
 const familyPostService = require("./familyPostService");
 const newsletterService = require("./familyNewsletterService");
 
@@ -446,14 +447,24 @@ const getGazetteDetail = async ({
 
 const listTagOptions = async ({ actor, organizationId, branchId }) => {
   const site = await siteOf({ actor, organizationId, branchId });
-  const residents = await Resident.find({
-    organizationId,
-    branchId: site.branchId,
-    admissionStatus: AdmissionStatus.ADMITTED,
-  })
-    .sort({ name: 1, _id: 1 })
-    .select("name roomNumber photoUrl photographyConsent")
-    .lean();
+  const residents = await Resident.aggregate([
+    {
+      $match: {
+        organizationId: toObjectId(organizationId),
+        branchId: toObjectId(site.branchId),
+        admissionStatus: AdmissionStatus.ADMITTED,
+      },
+    },
+    ...roomSortStages(),
+    {
+      $project: {
+        name: 1,
+        roomNumber: 1,
+        photoUrl: 1,
+        photographyConsent: 1,
+      },
+    },
+  ]);
   return residents.map((resident) => {
     const canTag = Boolean(resident.photographyConsent);
     return {

@@ -33,6 +33,7 @@ const {
 } = require("@adminServices/organizations/branchService");
 const attendanceService = require("@adminServices/attendance/attendanceService");
 const visitorInvitationService = require("@adminServices/visitors/visitorInvitationService");
+const visitSessionService = require("@adminServices/visitors/visitSessionService");
 const { getActiveShiftForStaff } = require("@adminServices/rota/shiftService");
 const communicationService = require("@commonServices/communication/communicationService");
 const { kioskCheckInOtpEmailTemplate } = require("@utils/emailTemplates");
@@ -52,6 +53,7 @@ const {
   ExternalPersonType,
   BadgeType,
   KioskActivityType,
+  InvitationStatus,
 } = require("@models/domainEnums");
 
 const MIN_SEARCH_LENGTH = 2;
@@ -575,6 +577,28 @@ const expireStalePairingSessions = async (kioskId) => {
   );
 };
 
+const loadKioskByScanToken = async (scanToken) => {
+  const kiosk = await Kiosk.findOne({
+    scanToken: String(scanToken || "").trim(),
+    scanTokenExpiresAt: { $gt: new Date() },
+    setupStatus: KioskSetupStatus.REGISTERED,
+  }).lean();
+  if (!kiosk) throw new AppError("kiosk_scan_token_invalid", 400);
+  if (kiosk.kioskMode === KioskMode.LOCKED) throw new AppError("kiosk_locked", 403);
+  return kiosk;
+};
+
+const replacePendingPairing = async (kioskId) => {
+  await expireStalePairingSessions(kioskId);
+  await KioskPairingSession.updateMany(
+    {
+      kioskId,
+      status: KioskPairingStatus.PENDING_CONFIRMATION,
+    },
+    { $set: { status: KioskPairingStatus.CANCELLED } }
+  );
+};
+
 const scanKioskFromPhone = async ({
   scanToken,
   userId,
@@ -681,15 +705,11 @@ const scanContractorFromPhone = async ({ scanToken, userId }) => {
     : null;
   if (!invitation) throw new AppError("contractor_invitation_required", 403);
 
-  const openVisit = await VisitSession.exists({
+  await visitSessionService.assertNoOpenVisit({
     branchId: kiosk.branchId,
     externalPersonId: person._id,
-    status: {
-      $in: [VisitSessionStatus.ON_SITE, VisitSessionStatus.AWAITING_APPROVAL],
-    },
-    checkOutAt: null,
+    person,
   });
-  if (openVisit) throw new AppError("visit_already_on_site", 409);
 
   await expireStalePairingSessions(kiosk._id);
   await KioskPairingSession.updateMany(
@@ -728,6 +748,66 @@ const scanContractorFromPhone = async ({ scanToken, userId }) => {
   };
 };
 
+const scanFamilyFromPhone = async ({
+  scanToken,
+  visit,
+  invitationId,
+  visitorName,
+}) => {
+  const kiosk = await loadKioskByScanToken(scanToken);
+  if (String(kiosk.branchId) !== String(visit.branchId)) {
+    throw new AppError("visit_wrong_kiosk", 403);
+  }
+
+  const branch = await Branch.findById(kiosk.branchId)
+    .select("organizationId status")
+    .lean();
+  if (!branch || branch.status !== BranchStatus.ACTIVE) {
+    throw new AppError("branch_not_active", 403);
+  }
+  if (String(branch.organizationId) !== String(visit.organizationId)) {
+    throw new AppError("visit_wrong_kiosk", 403);
+  }
+
+  const invitation = await Invitation.findOne({
+    _id: invitationId,
+    branchId: kiosk.branchId,
+  }).lean();
+  if (!invitation) throw new AppError("visit_pass_unavailable", 409);
+  if (invitation.status === InvitationStatus.CHECKED_IN)
+    throw new AppError("visit_already_checked_in", 409);
+  if (!visitorInvitationService.OPEN_INVITE_STATUSES.includes(invitation.status))
+    throw new AppError("visit_pass_unavailable", 409);
+  if (invitation.visitingUntil && invitation.visitingUntil.getTime() < Date.now()) {
+    throw new AppError("invitation_expired", 400);
+  }
+
+  await replacePendingPairing(kiosk._id);
+
+  const session = await KioskPairingSession.create({
+    kioskId: kiosk._id,
+    branchId: kiosk.branchId,
+    organizationId: branch.organizationId,
+    familyVisitId: visit._id,
+    invitationId: invitation._id,
+    scanToken: kiosk.scanToken,
+    status: KioskPairingStatus.PENDING_CONFIRMATION,
+    expiresAt: new Date(Date.now() + PAIRING_SESSION_TTL_MS),
+  });
+
+  emitKioskPairingReady({ kioskId: kiosk._id, session });
+
+  return {
+    sessionId: session._id,
+    kind: "family",
+    kioskId: kiosk._id,
+    branchId: kiosk.branchId,
+    expiresAt: session.expiresAt,
+    visitId: visit._id,
+    visitorName: visitorName || invitation.visitorName || "",
+  };
+};
+
 const getPendingPairing = async ({ kioskId }) => {
   await expireStalePairingSessions(kioskId);
 
@@ -739,14 +819,43 @@ const getPendingPairing = async ({ kioskId }) => {
     .sort({ createdAt: -1 })
     .lean();
 
-  if (!session) return { session: null, staff: null, contractor: null };
+  if (!session) return { session: null, staff: null, contractor: null, family: null };
 
   const pending = {
     sessionId: session._id,
     status: session.status,
     expiresAt: session.expiresAt,
-    kind: session.externalPersonId ? "contractor" : "staff",
+    kind: session.familyVisitId
+      ? "family"
+      : session.externalPersonId
+        ? "contractor"
+        : "staff",
   };
+
+  if (session.familyVisitId) {
+    const invitation = await Invitation.findById(session.invitationId)
+      .select(
+        "visitorName visitorEmail arrivalAt visitingUntil instructions status residentId"
+      )
+      .lean();
+    if (!invitation) return { session: null, staff: null, contractor: null, family: null };
+    return {
+      session: pending,
+      staff: null,
+      contractor: null,
+      family: {
+        visitId: session.familyVisitId,
+        invitationId: invitation._id,
+        visitorName: invitation.visitorName,
+        visitorEmail: invitation.visitorEmail || "",
+        arrivalAt: invitation.arrivalAt,
+        visitingUntil: invitation.visitingUntil,
+        instructions: invitation.instructions || "",
+        status: invitation.status,
+        residentId: invitation.residentId || null,
+      },
+    };
+  }
 
   if (session.externalPersonId) {
     const [person, invitation] = await Promise.all([
@@ -759,7 +868,7 @@ const getPendingPairing = async ({ kioskId }) => {
         )
         .lean(),
     ]);
-    if (!person) return { session: null, staff: null, contractor: null };
+    if (!person) return { session: null, staff: null, contractor: null, family: null };
 
     let hostName = "";
     if (invitation?.hostStaffId) {
@@ -775,6 +884,7 @@ const getPendingPairing = async ({ kioskId }) => {
     return {
       session: pending,
       staff: null,
+      family: null,
       contractor: {
         externalPersonId: person._id,
         name: person.name,
@@ -805,13 +915,14 @@ const getPendingPairing = async ({ kioskId }) => {
   const profile = await StaffProfile.findById(session.staffId)
     .select("+pinHash")
     .lean();
-  if (!profile) return { session: null, staff: null, contractor: null };
+  if (!profile) return { session: null, staff: null, contractor: null, family: null };
 
   const staff = await shapeStaffPreview(profile);
   return {
     session: pending,
     staff,
     contractor: null,
+    family: null,
   };
 };
 
@@ -832,6 +943,35 @@ const confirmPairingAndClockIn = async ({
   }).lean();
 
   if (!session) throw new AppError("kiosk_pairing_not_found", 404);
+
+  if (session.familyVisitId) {
+    const kioskVisitService = require("@adminServices/kiosk/kioskVisitService");
+    const visit = await kioskVisitService.confirmFamilyQrCheckIn({
+      organizationId,
+      branchId,
+      kioskId,
+      invitationId: session.invitationId,
+      photoUrl: image,
+    });
+    await KioskPairingSession.updateOne(
+      { _id: session._id },
+      {
+        $set: {
+          status: KioskPairingStatus.CONFIRMED,
+          confirmedAt: new Date(),
+        },
+      }
+    );
+    touchLastCheckIn(kioskId);
+    recordKioskActivity({
+      kioskId,
+      branchId,
+      type: KioskActivityType.CHECK_IN,
+      name: visit?.person?.name,
+      externalPersonId: visit?.person?._id,
+    });
+    return { kind: "family", visit };
+  }
 
   if (session.externalPersonId) {
     const kioskVisitService = require("@adminServices/kiosk/kioskVisitService");
@@ -1027,12 +1167,12 @@ const resolveStaffForKiosk = async ({
       employeeCode: String(employeeCode).trim(),
     }).lean();
 
-    if (!profile) throw new AppError("staff_identification_failed", 401);
+    if (!profile) throw new AppError("staff_identification_failed", 400);
     if (
       !profile.pinHash ||
       !(await bcrypt.compare(String(pin), profile.pinHash))
     ) {
-      throw new AppError("staff_pin_incorrect", 401);
+      throw new AppError("staff_pin_incorrect", 400);
     }
   } else if (
     staffId &&
@@ -1045,12 +1185,12 @@ const resolveStaffForKiosk = async ({
       _id: staffId,
     }).lean();
 
-    if (!profile) throw new AppError("staff_identification_failed", 401);
+    if (!profile) throw new AppError("staff_identification_failed", 400);
     if (
       !profile.pinHash ||
       !(await bcrypt.compare(String(pin), profile.pinHash))
     ) {
-      throw new AppError("staff_pin_incorrect", 401);
+      throw new AppError("staff_pin_incorrect", 400);
     }
     checkInMethod = CheckInMethod.KIOSK;
   } else if (staffId) {
@@ -1058,7 +1198,7 @@ const resolveStaffForKiosk = async ({
       ...baseQuery,
       _id: staffId,
     }).lean();
-    if (!profile) throw new AppError("staff_identification_failed", 401);
+    if (!profile) throw new AppError("staff_identification_failed", 400);
 
     const owner = await User.findById(profile.userId)
       .select("otpInfo.emailOtp.kioskVerifiedUntil")
@@ -1077,7 +1217,7 @@ const resolveStaffForKiosk = async ({
     throw new AppError("staff_identification_required", 400);
   }
 
-  if (!profile) throw new AppError("staff_identification_failed", 401);
+  if (!profile) throw new AppError("staff_identification_failed", 400);
   if (String(profile.branchId) !== String(branchId)) {
     throw new AppError("staff_not_at_kiosk_branch", 403);
   }
@@ -1215,10 +1355,27 @@ const verifyKioskAdminPin = async ({ branchId, deviceId, adminPin }) => {
     !kiosk.adminPinHash ||
     !(await bcrypt.compare(String(adminPin), kiosk.adminPinHash))
   ) {
-    throw new AppError("kiosk_admin_pin_incorrect", 401);
+    throw new AppError("kiosk_admin_pin_incorrect", 400);
   }
 
   return kioskAuthPayload(kiosk);
+};
+
+const confirmKioskAdminPin = async ({ kiosk, adminPin }) => {
+  if (!/^\d{4,8}$/.test(String(adminPin))) {
+    throw new AppError("invalid_kiosk_admin_pin", 400);
+  }
+
+  let hash = kiosk?.adminPinHash;
+  if (!hash && kiosk?._id) {
+    const row = await Kiosk.findById(kiosk._id).select("adminPinHash").lean();
+    hash = row?.adminPinHash;
+  }
+  if (!hash || !(await bcrypt.compare(String(adminPin), hash))) {
+    throw new AppError("kiosk_admin_pin_incorrect", 400);
+  }
+
+  return { verified: true };
 };
 
 const assertKioskUnlocked = async (kioskOrId) => {
@@ -1287,7 +1444,7 @@ const verifyKioskEmergencyPin = async ({ kiosk, branchId, emergencyPin }) => {
   if (!branch.emergencyPinHash) throw new AppError("emergency_pin_not_set", 400);
 
   const ok = await bcrypt.compare(pin, branch.emergencyPinHash);
-  if (!ok) throw new AppError("emergency_pin_incorrect", 401);
+  if (!ok) throw new AppError("emergency_pin_incorrect", 400);
 
   return { verified: true };
 };
@@ -1323,7 +1480,7 @@ const verifyStaffPinAtKiosk = async ({
     !profile.pinHash ||
     !(await bcrypt.compare(String(pin), profile.pinHash))
   ) {
-    throw new AppError("staff_pin_incorrect", 401);
+    throw new AppError("staff_pin_incorrect", 400);
   }
 
   const [session, user] = await Promise.all([
@@ -1922,12 +2079,14 @@ module.exports = {
   getKioskQr,
   scanKioskFromPhone,
   scanContractorFromPhone,
+  scanFamilyFromPhone,
   getPendingPairing,
   confirmPairingAndClockIn,
   cancelPairing,
   previewActivationCodeForKiosk,
   registerKiosk,
   verifyKioskAdminPin,
+  confirmKioskAdminPin,
   getKioskSession,
   updateKioskSettings,
   assertKioskFireEvacuationEnabled,

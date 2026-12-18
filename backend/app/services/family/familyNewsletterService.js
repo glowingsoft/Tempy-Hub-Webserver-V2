@@ -5,6 +5,7 @@ const { FamilyNewsletter } = require("@models/FamilyNewsletter");
 const { FamilyNewsletterStatus } = require("@models/domainEnums");
 const { paginateWithFacet } = require("@utils/paginate");
 const { AppError } = require("@services/_errors/AppError");
+const { toPublicImageUrl } = require("@utils/imageHelper");
 const adminNewsletters = require("@adminServices/family/familyNewsletterService");
 const { toObjectId, isValidObjectId, joinOne } = require("./familyPipeline");
 
@@ -152,6 +153,24 @@ const getNewsletter = async ({ links, newsletterId }) => {
         }))
       : [],
     footer: newsletter.footer,
+    brand: {
+      heading: newsletter.brand?.heading || "Our values",
+      logo: newsletter.brand?.logoKey
+        ? toPublicImageUrl(newsletter.brand.logoKey)
+        : "",
+      hasLogo: Boolean(newsletter.brand?.logoKey),
+      items: Array.isArray(newsletter.brand?.items)
+        ? newsletter.brand.items.map((item) => ({
+            icon: item.icon ? toPublicImageUrl(item.icon) : "",
+            title: item.title,
+          }))
+        : [],
+      colors: {
+        primary: newsletter.brand?.colors?.primary || "#1f3a5f",
+        accent: newsletter.brand?.colors?.accent || "#c8553d",
+        headerText: newsletter.brand?.colors?.headerText || "#ffffff",
+      },
+    },
   };
 };
 

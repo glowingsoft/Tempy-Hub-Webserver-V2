@@ -40,6 +40,7 @@ const {
   postPhotos,
 } = require("@appServices/family/familyWallPipeline");
 const { searchClause } = require("./familySearch");
+const { roomSortStages } = require("@utils/residentRoomSort");
 const { resolveSite } = require("./familySite");
 const { authorRoleStages } = require("./familyAuthor");
 const {
@@ -371,6 +372,7 @@ const listPosts = async ({
         $match: {
           organizationId: toObjectId(organizationId),
           status: FamilyPostReportStatus.OPEN,
+          postId: { $type: "objectId" },
         },
       },
       { $group: { _id: "$postId" } },
@@ -467,7 +469,7 @@ const listTaggableResidents = async ({ actor, organizationId, branchId }) => {
 
   return Resident.aggregate([
     { $match: match },
-    { $sort: { name: 1, _id: 1 } },
+    ...roomSortStages(),
     {
       $project: {
         _id: 0,

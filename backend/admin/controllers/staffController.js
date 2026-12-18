@@ -253,6 +253,7 @@ const createStaffProfile = async (req, res) => {
       locationLabel: req.body.locationLabel,
       pin: req.body.pin,
       status: req.body.status,
+      allowDeviceCheckIn: req.body.allowDeviceCheckIn,
     });
 
     return sendResponse({
@@ -357,6 +358,7 @@ const updateStaffProfile = async (req, res) => {
       supervisorStaffId: req.body.supervisorStaffId,
       supervisionIntervalMonths: req.body.supervisionIntervalMonths,
       appraisalIntervalMonths: req.body.appraisalIntervalMonths,
+      allowDeviceCheckIn: req.body.allowDeviceCheckIn,
     });
 
     return sendResponse({

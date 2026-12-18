@@ -15,7 +15,7 @@ const HomeTab = { FAMILY: "family", WALL: "wall" };
 const HOME_TABS = Object.values(HomeTab);
 
 /**
- * family: this resident's timeline: the approved family uploads and the home posts tagged to the resident.
+ * family: approved family uploads for this resident.
  * wall: every post this site's families may see, as on the Community Wall.
  */
 const feedOf = async ({ tab, active, residents, userId, paging }) => {
